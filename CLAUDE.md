@@ -22,7 +22,7 @@ Learning project. User follows a **Spring Boot TinyURL tutorial** (https://www.y
 - Point out **why Go differs** (no annotations/magic, composition over inheritance, small interfaces defined by the consumer, explicit errors) rather than translating Java line by line.
 - For system-design topics (short-code generation, base62, hash collisions, ID counters, caching, DB indexing, redirects 301 vs 302, rate limiting, scaling), explain the design choice and alternatives.
 - Small illustrative snippets (a few lines, unrelated to their exact file) are OK when a concept can't be explained without one. Prefer pointing to stdlib/docs.
-- When reviewing the user's code: point to `file:line`, explain the issue and the idiomatic fix in words; let the user change it.
+- When reviewing the user's code: list only issues that block the current step (bugs, crashes, wrong behavior), each as `file:line` plus 1–2 lines on the fix in words; let the user change it. No best-practice tangents; offer detail on request.
 
 ## Commands
 
