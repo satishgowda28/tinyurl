@@ -1,3 +1,5 @@
+DSN="host=localhost port=5432 user=postgres password=password dbname=concurrency sslmode=disable timezone=UTC connect_timeout=5"
+
 .PHONY: docker-start docker-stop dev-run dev-start
 .DEFAULT_GOAL:= dev-start
 
@@ -13,7 +15,7 @@ docker-stop:
 
 dev-run:
 	@echo "Starting Dev Go server..."
-	go run ./cmd/api
+	@env DSN=${DSN} go run ./cmd/api
 
 dev-start: docker-start
 	$(MAKE) dev-run

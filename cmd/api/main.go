@@ -1,28 +1,33 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
-	"time"
-
-	"github.com/redis/go-redis/v9"
 )
 
 func main() {
+
+	/* REDIS */
 	rdb := connectRedis()
 	defer rdb.Close()
+
+	/* POSTGRESS DB */
+	db := connectDB()
+	defer db.Close()
 
 	infoLog := log.New(os.Stdout, "INFO\t", log.Ldate|log.Ltime)
 	errorLog := log.New(os.Stdout, "ERROR\t", log.Ldate|log.Ltime|log.Lshortfile)
 
 	app := &AppConfig{
-		Redis:    rdb,
 		InfoLog:  infoLog,
 		ErrorLog: errorLog,
+		Redis:    rdb,
+		DB:       db,
 	}
+
+	log.Println(os.Getenv("DSN"))
 
 	app.initServer()
 
@@ -38,35 +43,6 @@ func (app *AppConfig) initServer() {
 	err := srv.ListenAndServe()
 	if err != nil {
 		log.Panic(err)
-	}
-
-}
-
-func connectRedis() *redis.Client {
-	return openRedis("localhost:6379")
-}
-
-func openRedis(addr string) *redis.Client {
-	rdb := redis.NewClient(&redis.Options{
-		Addr: addr,
-	})
-	ctx := context.Background()
-	count := 1
-	for {
-		err := rdb.Ping(ctx).Err()
-		if err != nil {
-			log.Println("Trying to ping redis")
-			count++
-		} else {
-			log.Println("Connected to redis")
-			return rdb
-		}
-		if count > 10 {
-			log.Fatalf("\n Failed to connect redis: %v", err)
-		}
-		log.Println("Backing for 2 seconds before pinging")
-		time.Sleep(2 * time.Second)
-		continue
 	}
 
 }
