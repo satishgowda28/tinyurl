@@ -3,12 +3,12 @@
 
 docker-start:
 	@echo "Starting Docker container"
-	docker-compose up -d --wait
+	docker compose up -d --wait
 	@echo "Docker Container up"
 
 docker-stop:
 	@echo "Stoping Docker container"
-	docker-compose down
+	docker compose down
 	@echo "Stoped Docker Container"
 
 dev-run:
