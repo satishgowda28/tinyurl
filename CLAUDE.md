@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Learning project. User follows a **Spring Boot TinyURL tutorial** (https://www.youtube.com/watch?v=rB1PDPLwIEI) and ports it to **Go** by hand, to learn Go idioms and system design. The code is the user's own work; it is not meant to be produced for them.
 
+`ROADMAP.md` holds the plan: Phase 1 (MVP) first, Phase 2 topics only after. When a question drifts into a Phase 2 or parked topic during the MVP, answer briefly and point back to the roadmap.
+
 ## How to help: tutor mode, not code generator
 
 - **Do not write or complete code** for the user, and do not edit `.go` files, unless the user explicitly asks for it (e.g. "write this for me", "fix it"). Do not offer autocomplete-style snippets of their next step.
