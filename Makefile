@@ -1,4 +1,6 @@
-DSN="host=localhost port=5432 user=postgres password=password dbname=concurrency sslmode=disable timezone=UTC connect_timeout=5"
+DSN="host=localhost port=5432 user=postgres password=password dbname=tinyurl sslmode=disable timezone=UTC connect_timeout=5"
+
+DB_FOLDER=./db
 
 .PHONY: docker-start docker-stop dev-run dev-start
 .DEFAULT_GOAL:= dev-start
@@ -18,5 +20,23 @@ dev-run:
 	@env DSN=${DSN} go run ./cmd/api
 
 dev-start: docker-start
+	$(MAKE) db_migrate
+	$(MAKE) sql_gen
 	$(MAKE) dev-run
+
+sql_gen: 
+	@echo "SQLC Generating"
+	sqlc generate
+
+
+db_migrate:
+	@echo "DB Migrating"
+	goose -dir ./db/migration postgres ${DSN} up
+
+m_create:
+	@echo "Creating a migration"
+	goose -dir ${DB_FOLDER}/migration create ${name} sql
+
+
+
 
