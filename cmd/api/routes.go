@@ -30,7 +30,19 @@ func (app *AppConfig) apiRoutes() http.Handler {
 		return httprate.CanonicalizeIP(middleware.GetClientIP(r.Context())), nil
 	}))
 
-	mux.Post("/shorten", func(w http.ResponseWriter, r *http.Request) {})
+	handlers := app.container()
+	mux.Post("/shorten", handlers.handleShortenUrl)
 
 	return mux
+}
+
+func (app *AppConfig) container() *URLShortnerHandler {
+	shortnerRepo := NewRepository(app.DB, app.Redis)
+
+	shortnerService := NewShortnerService(shortnerRepo)
+
+	shortnerHandler := NewShortnerHandler(shortnerService, app.InfoLog, app.ErrorLog)
+
+	return shortnerHandler
+
 }
