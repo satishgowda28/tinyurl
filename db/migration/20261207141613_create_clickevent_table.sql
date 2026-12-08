@@ -6,8 +6,8 @@ CREATE TABLE click_events(
   ip_address TEXT NOT NULL,
   user_agent TEXT NOT NULL,
   referrer TEXT NOT NULL,
-  country TEXT,
-  city TEXT,
+  country TEXT NOT NULL DEFAULT '',
+  city TEXT NOT NULL DEFAULT '',
   FOREIGN KEY (short_code) REFERENCES urldata(short_code)
 );
 -- +goose StatementEnd

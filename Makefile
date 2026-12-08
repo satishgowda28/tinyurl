@@ -2,7 +2,7 @@ DSN="host=localhost port=5432 user=postgres password=password dbname=tinyurl ssl
 
 DB_FOLDER=./db
 
-.PHONY: docker-start docker-stop dev-run dev-start
+.PHONY: docker-start docker-stop dev-run dev-start sql_gen db_migrate m_create
 .DEFAULT_GOAL:= dev-start
 
 docker-start:
