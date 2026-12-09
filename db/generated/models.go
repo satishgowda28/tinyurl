@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type ClickEvent struct {
+type ClickEvents struct {
 	TimeStamp pgtype.Timestamp `json:"time_stamp"`
 	ShortCode string           `json:"short_code"`
 	IpAddress string           `json:"ip_address"`
@@ -18,7 +18,7 @@ type ClickEvent struct {
 	City      string           `json:"city"`
 }
 
-type Urldatum struct {
+type Urldata struct {
 	ID          pgtype.UUID      `json:"id"`
 	OriginalUrl string           `json:"original_url"`
 	ShortCode   string           `json:"short_code"`

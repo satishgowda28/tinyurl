@@ -18,5 +18,5 @@ type URLShortenResponse struct {
 type ResponsePayload struct {
 	Error   bool               `json:"error"`
 	Message string             `json:"message"`
-	Data    URLShortenResponse `json:"data,omitempty"`
+	Data    URLShortenResponse `json:"data,omitzero"`
 }

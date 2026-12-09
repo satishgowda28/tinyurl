@@ -23,9 +23,29 @@ type CreateUrlDataParams struct {
 	ExpiresAt   pgtype.Timestamp `json:"expires_at"`
 }
 
-func (q *Queries) CreateUrlData(ctx context.Context, arg CreateUrlDataParams) (Urldatum, error) {
+func (q *Queries) CreateUrlData(ctx context.Context, arg CreateUrlDataParams) (Urldata, error) {
 	row := q.db.QueryRow(ctx, createUrlData, arg.OriginalUrl, arg.ShortCode, arg.ExpiresAt)
-	var i Urldatum
+	var i Urldata
+	err := row.Scan(
+		&i.ID,
+		&i.OriginalUrl,
+		&i.ShortCode,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.IsActive,
+		&i.ClickCount,
+	)
+	return i, err
+}
+
+const getUrlDataByShortCode = `-- name: GetUrlDataByShortCode :one
+SELECT id, original_url, short_code, created_at, expires_at, is_active, click_count FROM urldata
+WHERE short_code = $1
+`
+
+func (q *Queries) GetUrlDataByShortCode(ctx context.Context, shortCode string) (Urldata, error) {
+	row := q.db.QueryRow(ctx, getUrlDataByShortCode, shortCode)
+	var i Urldata
 	err := row.Scan(
 		&i.ID,
 		&i.OriginalUrl,
