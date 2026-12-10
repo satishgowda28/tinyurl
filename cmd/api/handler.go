@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
 )
 
 type URLShortnerHandler struct {
@@ -65,6 +66,19 @@ func (h *URLShortnerHandler) handleGetUrl(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		h.ErrorLog.Println(err)
 		errorJson(w, errors.New("Invalid tinyurl"))
+	}
+	// timeStamp := time.Now()
+	clientIP := middleware.GetClientIP(r.Context())
+	userAgent := r.UserAgent()
+	referrer := r.Referer()
+	err = h.Service.handleClickEvent(r.Context(), EventData{
+		ShortCode: shortCode,
+		IpAddress: clientIP,
+		UserAgent: userAgent,
+		Referrer:  referrer,
+	})
+	if err != nil {
+		h.ErrorLog.Printf("\nHANDLER: Issue iserting event data: %v", err)
 	}
 
 	http.Redirect(w, r, urlValue, http.StatusFound)

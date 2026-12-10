@@ -20,3 +20,12 @@ type ResponsePayload struct {
 	Message string             `json:"message"`
 	Data    URLShortenResponse `json:"data,omitzero"`
 }
+
+type EventData struct {
+	ShortCode string
+	IpAddress string
+	UserAgent string
+	Referrer  string
+	Country   string
+	City      string
+}

@@ -170,3 +170,7 @@ func (sr *URLShortnerService) getURlValue(ctx context.Context, shortCode string)
 	/* update redis */
 	return urlData.OriginalUrl, nil
 }
+
+func (sr *URLShortnerService) handleClickEvent(ctx context.Context, eventData EventData) error {
+	return sr.Repo.insertClickEvent(ctx, eventData)
+}

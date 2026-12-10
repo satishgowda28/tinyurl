@@ -54,3 +54,13 @@ func (r *URLShortRepository) getURLOnRedis(ctx context.Context, str string) (str
 func (r *URLShortRepository) updateIsActiveValue(ctx context.Context, shortCode string) error {
 	return r.Qr.UpdateActiveValue(ctx, shortCode)
 }
+
+func (r *URLShortRepository) insertClickEvent(ctx context.Context, eventData EventData) error {
+	payload := generated.CreateClickEventParams{
+		ShortCode: eventData.ShortCode,
+		IpAddress: eventData.IpAddress,
+		UserAgent: eventData.UserAgent,
+		Referrer:  eventData.Referrer,
+	}
+	return r.Qr.CreateClickEvent(ctx, payload)
+}

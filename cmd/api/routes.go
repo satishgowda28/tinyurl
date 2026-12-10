@@ -18,7 +18,7 @@ func (app *AppConfig) routes() http.Handler {
 
 	handlers := app.container()
 	mux.Mount("/api", app.apiRoutes(handlers))
-	mux.Get("/{short_code}", handlers.handleGetUrl)
+	mux.With(middleware.ClientIPFromRemoteAddr).Get("/{short_code}", handlers.handleGetUrl)
 
 	return mux
 }

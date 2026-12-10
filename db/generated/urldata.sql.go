@@ -11,6 +11,28 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const createClickEvent = `-- name: CreateClickEvent :exec
+INSERT INTO click_events (short_code, ip_address, user_agent, referrer)
+VALUES ($1, $2, $3, $4)
+`
+
+type CreateClickEventParams struct {
+	ShortCode string `json:"short_code"`
+	IpAddress string `json:"ip_address"`
+	UserAgent string `json:"user_agent"`
+	Referrer  string `json:"referrer"`
+}
+
+func (q *Queries) CreateClickEvent(ctx context.Context, arg CreateClickEventParams) error {
+	_, err := q.db.Exec(ctx, createClickEvent,
+		arg.ShortCode,
+		arg.IpAddress,
+		arg.UserAgent,
+		arg.Referrer,
+	)
+	return err
+}
+
 const createUrlData = `-- name: CreateUrlData :one
 INSERT INTO urldata (original_url, short_code, expires_at)
 VALUES ($1, $2, $3)
