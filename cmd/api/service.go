@@ -71,7 +71,7 @@ func (sr *URLShortnerService) shortenService(ctx context.Context, payload Reques
 		return generated.Urldata{}, errors.New("Provide a valid url")
 	}
 
-	if !payload.ExpireBy.IsZero() && isValidTime(payload.ExpireBy) {
+	if !payload.ExpireBy.IsZero() && !isValidTime(payload.ExpireBy) {
 		return generated.Urldata{}, errors.New("Provide a proper expirey time")
 	}
 
@@ -88,6 +88,7 @@ func (sr *URLShortnerService) shortenService(ctx context.Context, payload Reques
 				if pgErr.Code == "23505" {
 					return generated.Urldata{}, errors.New("alias already present")
 				}
+				return generated.Urldata{}, err
 			} else {
 				return generated.Urldata{}, errors.New("error while creating shortling")
 			}
@@ -103,6 +104,7 @@ func (sr *URLShortnerService) shortenService(ctx context.Context, payload Reques
 	if err != nil {
 		return generated.Urldata{}, err
 	}
+	payload.Alias = urldData.ShortCode
 	err = sr.Repo.setURLOnRedis(ctx, payload)
 	if err != nil {
 		sr.ErrorLog.Printf("\nError in saving url to Redies: %v\n", err)
@@ -137,7 +139,7 @@ func (sr *URLShortnerService) tryInserting(ctx context.Context, p RequestPayload
 }
 
 func (sr *URLShortnerService) getURlValue(ctx context.Context, shortCode string) (string, error) {
-	if len(shortCode) < 7 {
+	if len(shortCode) == 0 {
 		return "", fmt.Errorf("Invalid shortcode: %s", shortCode)
 	}
 	/* get via redis */

@@ -66,6 +66,7 @@ func (h *URLShortnerHandler) handleGetUrl(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		h.ErrorLog.Println(err)
 		errorJson(w, errors.New("Invalid tinyurl"))
+		return
 	}
 	// timeStamp := time.Now()
 	clientIP := middleware.GetClientIP(r.Context())

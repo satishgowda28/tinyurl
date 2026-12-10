@@ -35,7 +35,11 @@ func (r *URLShortRepository) insertURlData(ctx context.Context, p RequestPayload
 
 func (r *URLShortRepository) setURLOnRedis(ctx context.Context, p RequestPayload) error {
 	key := "url:" + "" + p.Alias
-	return r.Redis.Set(ctx, key, p.OrginalURL, 24*time.Hour).Err()
+	ttl := time.Until(p.ExpireBy)
+	if ttl > 24*time.Hour {
+		ttl = 24 * time.Hour
+	}
+	return r.Redis.Set(ctx, key, p.OrginalURL, ttl).Err()
 
 }
 
