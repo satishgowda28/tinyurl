@@ -3,8 +3,12 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
 )
 
 type URLShortnerHandler struct {
@@ -41,7 +45,7 @@ func (h *URLShortnerHandler) handleShortenUrl(w http.ResponseWriter, r *http.Req
 		Error:   false,
 		Message: "",
 		Data: URLShortenResponse{
-			ShortURL:   "",
+			ShortURL:   fmt.Sprintf("http://localhost:8080/%s", urlData.ShortCode),
 			ShortCode:  urlData.ShortCode,
 			OrginalURL: urlData.OriginalUrl,
 			ExpireAt:   urlData.ExpiresAt.Time,
@@ -50,5 +54,19 @@ func (h *URLShortnerHandler) handleShortenUrl(w http.ResponseWriter, r *http.Req
 	}
 
 	writeJson(w, http.StatusCreated, payload)
+
+}
+
+func (h *URLShortnerHandler) handleGetUrl(w http.ResponseWriter, r *http.Request) {
+	shortCode := chi.URLParam(r, "short_code")
+	shortCode = strings.TrimSpace(shortCode)
+
+	urlValue, err := h.Service.getURlValue(r.Context(), shortCode)
+	if err != nil {
+		h.ErrorLog.Println(err)
+		errorJson(w, errors.New("Invalid tinyurl"))
+	}
+
+	http.Redirect(w, r, urlValue, http.StatusFound)
 
 }

@@ -16,12 +16,16 @@ import (
 )
 
 type URLShortnerService struct {
-	Repo *URLShortRepository
+	Repo     *URLShortRepository
+	InfoLog  *log.Logger
+	ErrorLog *log.Logger
 }
 
-func NewShortnerService(repo *URLShortRepository) *URLShortnerService {
+func NewShortnerService(repo *URLShortRepository, infoLogger *log.Logger, errLogger *log.Logger) *URLShortnerService {
 	return &URLShortnerService{
-		Repo: repo,
+		Repo:     repo,
+		InfoLog:  infoLogger,
+		ErrorLog: errLogger,
 	}
 }
 
@@ -45,6 +49,18 @@ func isValidURL(str string) bool {
 func isValidTime(expireBy time.Time) bool {
 
 	return expireBy.After(time.Now())
+}
+
+func genBase64Str() string {
+	const chars = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	const MAX = 7
+	var str string
+	for range MAX {
+		idx, _ := rand.Int(rand.Reader, big.NewInt(int64(len(chars))))
+		str = fmt.Sprintf("%s%s", str, string(chars[idx.Int64()]))
+	}
+
+	return str
 }
 
 func (sr *URLShortnerService) shortenService(ctx context.Context, payload RequestPayload) (generated.Urldata, error) {
@@ -78,7 +94,7 @@ func (sr *URLShortnerService) shortenService(ctx context.Context, payload Reques
 		}
 		err = sr.Repo.setURLOnRedis(ctx, payload)
 		if err != nil {
-			// just log
+			sr.ErrorLog.Printf("\nError in saving url to Redies: %v\n", err)
 		}
 		return urlData, nil
 	}
@@ -89,22 +105,10 @@ func (sr *URLShortnerService) shortenService(ctx context.Context, payload Reques
 	}
 	err = sr.Repo.setURLOnRedis(ctx, payload)
 	if err != nil {
-		// just log
+		sr.ErrorLog.Printf("\nError in saving url to Redies: %v\n", err)
 	}
 
 	return urldData, nil
-}
-
-func genBase64Str() string {
-	const chars = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
-	const MAX = 7
-	var str string
-	for range MAX {
-		idx, _ := rand.Int(rand.Reader, big.NewInt(int64(len(chars))))
-		str = fmt.Sprintf("%s%s", str, string(chars[idx.Int64()]))
-	}
-
-	return str
 }
 
 func (sr *URLShortnerService) tryInserting(ctx context.Context, p RequestPayload) (generated.Urldata, error) {
@@ -130,4 +134,39 @@ func (sr *URLShortnerService) tryInserting(ctx context.Context, p RequestPayload
 		}
 		return urlData, nil
 	}
+}
+
+func (sr *URLShortnerService) getURlValue(ctx context.Context, shortCode string) (string, error) {
+	if len(shortCode) < 7 {
+		return "", fmt.Errorf("Invalid shortcode: %s", shortCode)
+	}
+	/* get via redis */
+	urlVal, err := sr.Repo.getURLOnRedis(ctx, shortCode)
+	if err != nil {
+		sr.ErrorLog.Printf("SERVICE: redis shortcode not found %v", err)
+	}
+	if urlVal != "" {
+		return urlVal, nil
+	}
+
+	urlData, err := sr.Repo.getURLDatabyShortCode(ctx, shortCode)
+	if err != nil {
+		return "", err
+	}
+	empty := generated.Urldata{}
+	if urlData == empty {
+		return "", fmt.Errorf("shortcode %s", shortCode)
+	}
+	if !urlData.IsActive {
+		return "", fmt.Errorf("shortcode is InActive %s", shortCode)
+	}
+	if urlData.ExpiresAt.Time.Before(time.Now()) {
+		err := sr.Repo.updateIsActiveValue(ctx, shortCode)
+		if err != nil {
+			sr.ErrorLog.Printf("SERVICE: error while updating is_active %v", err)
+		}
+		return "", fmt.Errorf("Shortcode is expired %s", shortCode)
+	}
+	/* update redis */
+	return urlData.OriginalUrl, nil
 }

@@ -16,12 +16,14 @@ func (app *AppConfig) routes() http.Handler {
 	mux.Use(middleware.Heartbeat("/ping"))
 	mux.Use(middleware.ClientIPFromRemoteAddr)
 
-	mux.Mount("/api", app.apiRoutes())
+	handlers := app.container()
+	mux.Mount("/api", app.apiRoutes(handlers))
+	mux.Get("/{short_code}", handlers.handleGetUrl)
 
 	return mux
 }
 
-func (app *AppConfig) apiRoutes() http.Handler {
+func (app *AppConfig) apiRoutes(handlers *URLShortnerHandler) http.Handler {
 	mux := chi.NewRouter()
 	mux.Use(httprate.LimitBy(2, time.Minute, func(r *http.Request) (string, error) {
 		return httprate.CanonicalizeIP(middleware.GetClientIP(r.Context())), nil
@@ -30,8 +32,8 @@ func (app *AppConfig) apiRoutes() http.Handler {
 		return httprate.CanonicalizeIP(middleware.GetClientIP(r.Context())), nil
 	}))
 
-	handlers := app.container()
 	mux.Post("/shorten", handlers.handleShortenUrl)
+	/* show the analytics */
 
 	return mux
 }
@@ -39,7 +41,7 @@ func (app *AppConfig) apiRoutes() http.Handler {
 func (app *AppConfig) container() *URLShortnerHandler {
 	shortnerRepo := NewRepository(app.DB, app.Redis)
 
-	shortnerService := NewShortnerService(shortnerRepo)
+	shortnerService := NewShortnerService(shortnerRepo, app.InfoLog, app.ErrorLog)
 
 	shortnerHandler := NewShortnerHandler(shortnerService, app.InfoLog, app.ErrorLog)
 

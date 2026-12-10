@@ -57,3 +57,13 @@ func (q *Queries) GetUrlDataByShortCode(ctx context.Context, shortCode string) (
 	)
 	return i, err
 }
+
+const updateActiveValue = `-- name: UpdateActiveValue :exec
+UPDATE urldata SET is_active=false
+WHERE short_code=$1
+`
+
+func (q *Queries) UpdateActiveValue(ctx context.Context, shortCode string) error {
+	_, err := q.db.Exec(ctx, updateActiveValue, shortCode)
+	return err
+}

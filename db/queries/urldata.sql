@@ -6,3 +6,7 @@ RETURNING *;
 -- name: GetUrlDataByShortCode :one
 SELECT * FROM urldata
 WHERE short_code = $1;
+
+-- name: UpdateActiveValue :exec
+UPDATE urldata SET is_active=false
+WHERE short_code=$1;

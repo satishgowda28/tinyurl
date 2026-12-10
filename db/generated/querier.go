@@ -11,6 +11,7 @@ import (
 type Querier interface {
 	CreateUrlData(ctx context.Context, arg CreateUrlDataParams) (Urldata, error)
 	GetUrlDataByShortCode(ctx context.Context, shortCode string) (Urldata, error)
+	UpdateActiveValue(ctx context.Context, shortCode string) error
 }
 
 var _ Querier = (*Queries)(nil)

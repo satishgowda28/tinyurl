@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"time"
 	"tinyurl/db/generated"
 
@@ -33,7 +34,23 @@ func (r *URLShortRepository) insertURlData(ctx context.Context, p RequestPayload
 }
 
 func (r *URLShortRepository) setURLOnRedis(ctx context.Context, p RequestPayload) error {
-	key := "url" + "" + p.Alias
+	key := "url:" + "" + p.Alias
 	return r.Redis.Set(ctx, key, p.OrginalURL, 24*time.Hour).Err()
 
+}
+
+func (r *URLShortRepository) getURLOnRedis(ctx context.Context, str string) (string, error) {
+	key := "url:" + "" + str
+	val, err := r.Redis.Get(ctx, key).Result()
+	if err != nil {
+		if errors.Is(err, redis.Nil) {
+			return "", errors.New("url not present")
+		}
+		return "", err
+	}
+	return val, nil
+}
+
+func (r *URLShortRepository) updateIsActiveValue(ctx context.Context, shortCode string) error {
+	return r.Qr.UpdateActiveValue(ctx, shortCode)
 }
