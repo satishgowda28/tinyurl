@@ -46,5 +46,4 @@ func (app *AppConfig) container() *URLShortnerHandler {
 	shortnerHandler := NewShortnerHandler(shortnerService, app.InfoLog, app.ErrorLog)
 
 	return shortnerHandler
-
 }
