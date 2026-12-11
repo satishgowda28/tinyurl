@@ -51,6 +51,7 @@ func connectDB(dsn string) *pgxpool.Pool {
 			log.Println("Trying to Ping Postgress")
 			count++
 		} else {
+			log.Println("Connected to DB")
 			return db
 		}
 		if count > 10 {

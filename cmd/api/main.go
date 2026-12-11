@@ -1,10 +1,15 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 )
 
 func main() {
@@ -59,15 +64,27 @@ func getEnv(key, fb string) string {
 }
 
 func (app *AppConfig) initServer() {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
 	srv := &http.Server{
 		Addr:    fmt.Sprintf(":%s", app.Cfg.PORT),
 		Handler: app.routes(),
 	}
-
-	fmt.Println("Server started at port 8080")
-	err := srv.ListenAndServe()
+	go func() {
+		fmt.Println("Server started at port 8080")
+		err := srv.ListenAndServe()
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Panic(err)
+		}
+	}()
+	<-ctx.Done()
+	stop()
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	fmt.Println("Shutting Down...")
+	err := srv.Shutdown(shutdownCtx)
 	if err != nil {
-		log.Panic(err)
+		app.ErrorLog.Println(err)
 	}
-
 }

@@ -17,9 +17,18 @@ import (
 )
 
 type URLShortnerService struct {
-	Repo     *URLShortRepository
+	Repo     URLStore
 	InfoLog  *log.Logger
 	ErrorLog *log.Logger
+}
+
+type URLStore interface {
+	getURLDatabyShortCode(ctx context.Context, shortCode string) (generated.Urldata, error)
+	insertURlData(ctx context.Context, p RequestPayload) (generated.Urldata, error)
+	getURLOnRedis(ctx context.Context, str string) (string, error)
+	updateIsActiveValue(ctx context.Context, shortCode string) error
+	insertClickEvent(ctx context.Context, eventData EventData) error
+	setURLOnRedis(ctx context.Context, p RequestPayload) error
 }
 
 var (
@@ -32,7 +41,7 @@ var (
 	ErrExpired      = errors.New("ShortCode expired")
 )
 
-func NewShortnerService(repo *URLShortRepository, infoLogger *log.Logger, errLogger *log.Logger) *URLShortnerService {
+func NewShortnerService(repo URLStore, infoLogger *log.Logger, errLogger *log.Logger) *URLShortnerService {
 	return &URLShortnerService{
 		Repo:     repo,
 		InfoLog:  infoLogger,
