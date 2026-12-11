@@ -1,4 +1,6 @@
 DSN="host=localhost port=5432 user=postgres password=password dbname=tinyurl sslmode=disable timezone=UTC connect_timeout=5"
+REDIS="localhost:6379"
+PORT="8080"
 
 DB_FOLDER=./db
 
@@ -17,7 +19,7 @@ docker-stop:
 
 dev-run:
 	@echo "Starting Dev Go server..."
-	@env DSN=${DSN} go run ./cmd/api
+	@env DSN=${DSN} REDIS=${REDIS} PORT=${PORT} go run ./cmd/api
 
 dev-start: docker-start
 	$(MAKE) db_migrate

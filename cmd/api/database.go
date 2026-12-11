@@ -3,15 +3,14 @@ package main
 import (
 	"context"
 	"log"
-	"os"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 )
 
-func connectRedis() *redis.Client {
-	return openRedis("localhost:6379")
+func connectRedis(connStr string) *redis.Client {
+	return openRedis(connStr)
 }
 
 func openRedis(addr string) *redis.Client {
@@ -39,8 +38,7 @@ func openRedis(addr string) *redis.Client {
 
 }
 
-func connectDB() *pgxpool.Pool {
-	dsn := os.Getenv("DSN")
+func connectDB(dsn string) *pgxpool.Pool {
 	ctx := context.Background()
 	db, err := pgxpool.New(ctx, dsn)
 	if err != nil {
