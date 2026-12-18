@@ -6,6 +6,7 @@ import (
 	"time"
 	"tinyurl/db/generated"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
@@ -47,6 +48,10 @@ func (r *URLShortRepository) insertURlData(ctx context.Context, p RequestPayload
 	args := generated.CreateUrlDataParams{OriginalUrl: p.OrginalURL, ShortCode: p.Alias, ExpiresAt: pgtype.Timestamp{Time: p.ExpireBy, Valid: true}}
 	qrResult, err := r.Qr.CreateUrlData(ctx, args)
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return URLMetaData{}, ErrDuplicateEntry
+		}
 		return URLMetaData{}, err
 	}
 	return URLMetaData{
