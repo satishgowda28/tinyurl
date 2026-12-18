@@ -13,7 +13,7 @@ type URLShortenResponse struct {
 	ShortCode  string    `json:"shortCode"`
 	OrginalURL string    `json:"url"`
 	ExpireAt   time.Time `json:"expireAt"`
-	CreatedAt  time.Time `json:"createdAt"`
+	// CreatedAt  time.Time `json:"createdAt"`
 }
 type ResponsePayload struct {
 	Error   bool               `json:"error"`

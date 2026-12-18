@@ -10,7 +10,6 @@ import (
 	"net/url"
 	"strings"
 	"time"
-	"tinyurl/db/generated"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -23,8 +22,8 @@ type URLShortnerService struct {
 }
 
 type URLStore interface {
-	getURLDatabyShortCode(ctx context.Context, shortCode string) (generated.GetUrlDataByShortCodeRow, error)
-	insertURlData(ctx context.Context, p RequestPayload) (generated.Urldata, error)
+	getURLDatabyShortCode(ctx context.Context, shortCode string) (URLMetaData, error)
+	insertURlData(ctx context.Context, p RequestPayload) (URLMetaData, error)
 	getURLOnRedis(ctx context.Context, str string) (string, error)
 	updateIsActiveValue(ctx context.Context, shortCode string) error
 	insertClickEvent(ctx context.Context, eventData EventData) error
@@ -36,9 +35,10 @@ var (
 	ErrInvalidExpiry = errors.New("expiry must be in the future")
 	ErrAliasTaken    = errors.New("alias already in use")
 
-	ErrInvalidAlias = errors.New("Invalid Alias")
-	ErrNotFound     = errors.New("ShortCode not found")
-	ErrExpired      = errors.New("ShortCode expired")
+	ErrInvalidAlias  = errors.New("Invalid Alias")
+	ErrNotFound      = errors.New("ShortCode not found")
+	ErrExpired       = errors.New("ShortCode expired")
+	ErrDuplicateCode = errors.New("Duplicate Entry")
 )
 
 func NewShortnerService(repo URLStore, infoLogger *log.Logger, errLogger *log.Logger) *URLShortnerService {
@@ -83,16 +83,16 @@ func genBase64Str() string {
 	return str
 }
 
-func (sr *URLShortnerService) shortenService(ctx context.Context, payload RequestPayload) (generated.Urldata, error) {
+func (sr *URLShortnerService) shortenService(ctx context.Context, payload RequestPayload) (URLMetaData, error) {
 
 	log.Println("Service entered")
 	// check original url
 	if !isValidURL(payload.OrginalURL) {
-		return generated.Urldata{}, ErrInvalidURL
+		return URLMetaData{}, ErrInvalidURL
 	}
 
 	if !payload.ExpireBy.IsZero() && !isValidTime(payload.ExpireBy) {
-		return generated.Urldata{}, ErrInvalidExpiry
+		return URLMetaData{}, ErrInvalidExpiry
 	}
 
 	if payload.ExpireBy.IsZero() {
@@ -105,9 +105,9 @@ func (sr *URLShortnerService) shortenService(ctx context.Context, payload Reques
 		if err != nil {
 			var pgErr *pgconn.PgError
 			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-				return generated.Urldata{}, ErrAliasTaken
+				return URLMetaData{}, ErrAliasTaken
 			} else {
-				return generated.Urldata{}, err
+				return URLMetaData{}, err
 			}
 		}
 		err = sr.Repo.setURLOnRedis(ctx, payload)
@@ -119,7 +119,7 @@ func (sr *URLShortnerService) shortenService(ctx context.Context, payload Reques
 
 	urldData, err := sr.tryInserting(ctx, payload)
 	if err != nil {
-		return generated.Urldata{}, err
+		return URLMetaData{}, err
 	}
 	payload.Alias = urldData.ShortCode
 	err = sr.Repo.setURLOnRedis(ctx, payload)
@@ -130,7 +130,7 @@ func (sr *URLShortnerService) shortenService(ctx context.Context, payload Reques
 	return urldData, nil
 }
 
-func (sr *URLShortnerService) tryInserting(ctx context.Context, p RequestPayload) (generated.Urldata, error) {
+func (sr *URLShortnerService) tryInserting(ctx context.Context, p RequestPayload) (URLMetaData, error) {
 	const MAX_ITR = 3
 	count := 0
 	for {
@@ -143,11 +143,11 @@ func (sr *URLShortnerService) tryInserting(ctx context.Context, p RequestPayload
 			if errors.As(err, &pgError) && pgError.Code == "23505" {
 				count++
 			} else {
-				return generated.Urldata{}, err
+				return URLMetaData{}, err
 			}
 
 			if count > MAX_ITR {
-				return generated.Urldata{}, errors.New("crossed max iteration")
+				return URLMetaData{}, errors.New("crossed max iteration")
 			}
 			continue
 		}
@@ -179,7 +179,7 @@ func (sr *URLShortnerService) getURlValue(ctx context.Context, shortCode string)
 	if !urlData.IsActive {
 		return "", ErrExpired
 	}
-	if urlData.ExpiresAt.Time.Before(time.Now()) {
+	if urlData.ExpiresAt.Before(time.Now()) {
 		err := sr.Repo.updateIsActiveValue(ctx, shortCode)
 		if err != nil {
 			sr.ErrorLog.Printf("SERVICE: error while updating is_active %v", err)
@@ -187,9 +187,9 @@ func (sr *URLShortnerService) getURlValue(ctx context.Context, shortCode string)
 		return "", ErrExpired
 	}
 	err = sr.Repo.setURLOnRedis(ctx, RequestPayload{
-		Alias:      shortCode,
+		Alias:      urlData.ShortCode,
 		OrginalURL: urlData.OriginalUrl,
-		ExpireBy:   urlData.ExpiresAt.Time,
+		ExpireBy:   urlData.ExpiresAt,
 	})
 	if err != nil {
 		sr.ErrorLog.Printf("SERVICE: error while updating redis %v", err)
