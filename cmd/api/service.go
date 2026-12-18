@@ -23,7 +23,7 @@ type URLShortnerService struct {
 }
 
 type URLStore interface {
-	getURLDatabyShortCode(ctx context.Context, shortCode string) (generated.Urldata, error)
+	getURLDatabyShortCode(ctx context.Context, shortCode string) (generated.GetUrlDataByShortCodeRow, error)
 	insertURlData(ctx context.Context, p RequestPayload) (generated.Urldata, error)
 	getURLOnRedis(ctx context.Context, str string) (string, error)
 	updateIsActiveValue(ctx context.Context, shortCode string) error
@@ -187,8 +187,8 @@ func (sr *URLShortnerService) getURlValue(ctx context.Context, shortCode string)
 		return "", ErrExpired
 	}
 	err = sr.Repo.setURLOnRedis(ctx, RequestPayload{
+		Alias:      shortCode,
 		OrginalURL: urlData.OriginalUrl,
-		Alias:      urlData.ShortCode,
 		ExpireBy:   urlData.ExpiresAt.Time,
 	})
 	if err != nil {

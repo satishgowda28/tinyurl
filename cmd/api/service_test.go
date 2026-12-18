@@ -22,7 +22,7 @@ type fakeStore struct {
 	redisVal string // getURLOnRedis
 	redisErr error
 
-	dbRow    generated.Urldata // getURLDatabyShortCode
+	dbRow    generated.GetUrlDataByShortCodeRow // getURLDatabyShortCode
 	dbErr    error
 	dbCalled bool // set when getURLDatabyShortCode runs, to prove a cache hit skips the DB
 }
@@ -30,7 +30,7 @@ type fakeStore struct {
 func (f *fakeStore) insertURlData(ctx context.Context, p RequestPayload) (generated.Urldata, error) {
 	return generated.Urldata{}, f.insertErr
 }
-func (f *fakeStore) getURLDatabyShortCode(ctx context.Context, shortCode string) (generated.Urldata, error) {
+func (f *fakeStore) getURLDatabyShortCode(ctx context.Context, shortCode string) (generated.GetUrlDataByShortCodeRow, error) {
 	f.dbCalled = true
 	return f.dbRow, f.dbErr
 }
@@ -137,7 +137,7 @@ func TestGetURL(t *testing.T) {
 			code: "abc1234",
 			store: &fakeStore{
 				redisErr: cacheMiss,
-				dbRow:    generated.Urldata{OriginalUrl: "https://example.com", IsActive: false, ExpiresAt: future},
+				dbRow:    generated.GetUrlDataByShortCodeRow{OriginalUrl: "https://example.com", IsActive: false, ExpiresAt: future},
 			},
 			wantErr:      ErrExpired,
 			wantDBCalled: true,
@@ -147,7 +147,7 @@ func TestGetURL(t *testing.T) {
 			code: "abc1234",
 			store: &fakeStore{
 				redisErr: cacheMiss,
-				dbRow:    generated.Urldata{OriginalUrl: "https://example.com", IsActive: true, ExpiresAt: past},
+				dbRow:    generated.GetUrlDataByShortCodeRow{OriginalUrl: "https://example.com", IsActive: true, ExpiresAt: past},
 			},
 			wantErr:      ErrExpired,
 			wantDBCalled: true,
@@ -157,7 +157,7 @@ func TestGetURL(t *testing.T) {
 			code: "abc1234",
 			store: &fakeStore{
 				redisErr: cacheMiss,
-				dbRow:    generated.Urldata{OriginalUrl: "https://example.com", IsActive: true, ExpiresAt: future},
+				dbRow:    generated.GetUrlDataByShortCodeRow{OriginalUrl: "https://example.com", IsActive: true, ExpiresAt: future},
 			},
 			wantURL:      "https://example.com",
 			wantDBCalled: true,

@@ -61,22 +61,20 @@ func (q *Queries) CreateUrlData(ctx context.Context, arg CreateUrlDataParams) (U
 }
 
 const getUrlDataByShortCode = `-- name: GetUrlDataByShortCode :one
-SELECT id, original_url, short_code, created_at, expires_at, is_active, click_count FROM urldata
+SELECT original_url, is_active, expires_at FROM urldata
 WHERE short_code = $1
 `
 
-func (q *Queries) GetUrlDataByShortCode(ctx context.Context, shortCode string) (Urldata, error) {
+type GetUrlDataByShortCodeRow struct {
+	OriginalUrl string           `json:"original_url"`
+	IsActive    bool             `json:"is_active"`
+	ExpiresAt   pgtype.Timestamp `json:"expires_at"`
+}
+
+func (q *Queries) GetUrlDataByShortCode(ctx context.Context, shortCode string) (GetUrlDataByShortCodeRow, error) {
 	row := q.db.QueryRow(ctx, getUrlDataByShortCode, shortCode)
-	var i Urldata
-	err := row.Scan(
-		&i.ID,
-		&i.OriginalUrl,
-		&i.ShortCode,
-		&i.CreatedAt,
-		&i.ExpiresAt,
-		&i.IsActive,
-		&i.ClickCount,
-	)
+	var i GetUrlDataByShortCodeRow
+	err := row.Scan(&i.OriginalUrl, &i.IsActive, &i.ExpiresAt)
 	return i, err
 }
 

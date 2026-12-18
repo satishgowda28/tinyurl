@@ -11,7 +11,7 @@ import (
 type Querier interface {
 	CreateClickEvent(ctx context.Context, arg CreateClickEventParams) error
 	CreateUrlData(ctx context.Context, arg CreateUrlDataParams) (Urldata, error)
-	GetUrlDataByShortCode(ctx context.Context, shortCode string) (Urldata, error)
+	GetUrlDataByShortCode(ctx context.Context, shortCode string) (GetUrlDataByShortCodeRow, error)
 	UpdateActiveValue(ctx context.Context, shortCode string) error
 }
 

@@ -23,7 +23,7 @@ func NewRepository(db *pgxpool.Pool, rds *redis.Client) *URLShortRepository {
 	}
 }
 
-func (r *URLShortRepository) getURLDatabyShortCode(ctx context.Context, shortCode string) (generated.Urldata, error) {
+func (r *URLShortRepository) getURLDatabyShortCode(ctx context.Context, shortCode string) (generated.GetUrlDataByShortCodeRow, error) {
 	return r.Qr.GetUrlDataByShortCode(ctx, shortCode)
 }
 
