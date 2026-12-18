@@ -16,6 +16,13 @@ type URLShortRepository struct {
 	Qr    *generated.Queries
 }
 
+type URLMetaData struct {
+	OriginalUrl string
+	ShortCode   string
+	IsActive    bool
+	ExpiresAt   time.Time
+}
+
 func NewRepository(db *pgxpool.Pool, rds *redis.Client) *URLShortRepository {
 	return &URLShortRepository{
 		Redis: rds,
@@ -23,14 +30,31 @@ func NewRepository(db *pgxpool.Pool, rds *redis.Client) *URLShortRepository {
 	}
 }
 
-func (r *URLShortRepository) getURLDatabyShortCode(ctx context.Context, shortCode string) (generated.Urldata, error) {
-	return r.Qr.GetUrlDataByShortCode(ctx, shortCode)
+func (r *URLShortRepository) getURLDatabyShortCode(ctx context.Context, shortCode string) (URLMetaData, error) {
+	qrResult, err := r.Qr.GetUrlDataByShortCode(ctx, shortCode)
+	if err != nil {
+		return URLMetaData{}, err
+	}
+	return URLMetaData{
+		OriginalUrl: qrResult.OriginalUrl,
+		ShortCode:   shortCode,
+		IsActive:    qrResult.IsActive,
+		ExpiresAt:   qrResult.ExpiresAt.Time,
+	}, nil
 }
 
-func (r *URLShortRepository) insertURlData(ctx context.Context, p RequestPayload) (generated.Urldata, error) {
+func (r *URLShortRepository) insertURlData(ctx context.Context, p RequestPayload) (URLMetaData, error) {
 	args := generated.CreateUrlDataParams{OriginalUrl: p.OrginalURL, ShortCode: p.Alias, ExpiresAt: pgtype.Timestamp{Time: p.ExpireBy, Valid: true}}
-
-	return r.Qr.CreateUrlData(ctx, args)
+	qrResult, err := r.Qr.CreateUrlData(ctx, args)
+	if err != nil {
+		return URLMetaData{}, err
+	}
+	return URLMetaData{
+		OriginalUrl: qrResult.OriginalUrl,
+		ShortCode:   qrResult.ShortCode,
+		IsActive:    qrResult.IsActive,
+		ExpiresAt:   qrResult.ExpiresAt.Time,
+	}, nil
 }
 
 func (r *URLShortRepository) setURLOnRedis(ctx context.Context, p RequestPayload) error {
@@ -68,3 +92,7 @@ func (r *URLShortRepository) insertClickEvent(ctx context.Context, eventData Eve
 	}
 	return r.Qr.CreateClickEvent(ctx, payload)
 }
+
+// func (e *URLShortRepository) warmCache(ctx context.Context, str string) error {
+
+// }

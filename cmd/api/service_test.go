@@ -7,11 +7,9 @@ import (
 	"log"
 	"testing"
 	"time"
-	"tinyurl/db/generated"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // fakeStore stands in for the real repository. Each field controls what one
@@ -22,15 +20,15 @@ type fakeStore struct {
 	redisVal string // getURLOnRedis
 	redisErr error
 
-	dbRow    generated.Urldata // getURLDatabyShortCode
+	dbRow    URLMetaData // getURLDatabyShortCode
 	dbErr    error
 	dbCalled bool // set when getURLDatabyShortCode runs, to prove a cache hit skips the DB
 }
 
-func (f *fakeStore) insertURlData(ctx context.Context, p RequestPayload) (generated.Urldata, error) {
-	return generated.Urldata{}, f.insertErr
+func (f *fakeStore) insertURlData(ctx context.Context, p RequestPayload) (URLMetaData, error) {
+	return URLMetaData{}, f.insertErr
 }
-func (f *fakeStore) getURLDatabyShortCode(ctx context.Context, shortCode string) (generated.Urldata, error) {
+func (f *fakeStore) getURLDatabyShortCode(ctx context.Context, shortCode string) (URLMetaData, error) {
 	f.dbCalled = true
 	return f.dbRow, f.dbErr
 }
@@ -100,8 +98,8 @@ func TestShorten(t *testing.T) {
 
 func TestGetURL(t *testing.T) {
 	discard := log.New(io.Discard, "", 0)
-	future := pgtype.Timestamp{Time: time.Now().Add(time.Hour), Valid: true}
-	past := pgtype.Timestamp{Time: time.Now().Add(-time.Hour), Valid: true}
+	future := time.Now().Add(time.Hour)
+	past := time.Now().Add(-time.Hour)
 	cacheMiss := errors.New("url not present") // what the real repo returns on a Redis miss
 
 	tests := []struct {
@@ -137,7 +135,7 @@ func TestGetURL(t *testing.T) {
 			code: "abc1234",
 			store: &fakeStore{
 				redisErr: cacheMiss,
-				dbRow:    generated.Urldata{OriginalUrl: "https://example.com", IsActive: false, ExpiresAt: future},
+				dbRow:    URLMetaData{OriginalUrl: "https://example.com", IsActive: false, ExpiresAt: future},
 			},
 			wantErr:      ErrExpired,
 			wantDBCalled: true,
@@ -147,7 +145,7 @@ func TestGetURL(t *testing.T) {
 			code: "abc1234",
 			store: &fakeStore{
 				redisErr: cacheMiss,
-				dbRow:    generated.Urldata{OriginalUrl: "https://example.com", IsActive: true, ExpiresAt: past},
+				dbRow:    URLMetaData{OriginalUrl: "https://example.com", IsActive: true, ExpiresAt: past},
 			},
 			wantErr:      ErrExpired,
 			wantDBCalled: true,
@@ -157,7 +155,7 @@ func TestGetURL(t *testing.T) {
 			code: "abc1234",
 			store: &fakeStore{
 				redisErr: cacheMiss,
-				dbRow:    generated.Urldata{OriginalUrl: "https://example.com", IsActive: true, ExpiresAt: future},
+				dbRow:    URLMetaData{OriginalUrl: "https://example.com", IsActive: true, ExpiresAt: future},
 			},
 			wantURL:      "https://example.com",
 			wantDBCalled: true,

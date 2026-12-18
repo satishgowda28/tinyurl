@@ -57,8 +57,7 @@ func (h *URLShortnerHandler) handleShortenUrl(w http.ResponseWriter, r *http.Req
 			ShortURL:   fmt.Sprintf("http://localhost:8080/%s", urlData.ShortCode),
 			ShortCode:  urlData.ShortCode,
 			OrginalURL: urlData.OriginalUrl,
-			ExpireAt:   urlData.ExpiresAt.Time,
-			CreatedAt:  urlData.CreatedAt.Time,
+			ExpireAt:   urlData.ExpiresAt,
 		},
 	}
 

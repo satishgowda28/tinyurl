@@ -4,7 +4,7 @@ VALUES ($1, $2, $3)
 RETURNING *;
 
 -- name: GetUrlDataByShortCode :one
-SELECT * FROM urldata
+SELECT original_url, is_active, expires_at FROM urldata
 WHERE short_code = $1;
 
 -- name: UpdateActiveValue :exec
