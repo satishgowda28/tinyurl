@@ -16,7 +16,7 @@ Phase 1 is effectively complete, but two Phase 2 topics (rate limiting, click ev
 `v0.1-mvp` was tagged, and there are no tags at all. So those topics cannot be measured — there is no
 pre-topic diff to look at. Close this out before Phase 2:
 
-- [ ] Tag the current HEAD as `v0.1-mvp`, and accept in writing that rate limiting and click events
+- [x] Tag the current HEAD as `v0.1-mvp`, and accept in writing that rate limiting and click events
       arrived early and are therefore not measurable. Every Phase 2 item below gets a tag and a diff.
 - [ ] Rename/clean history only if the attribution matters to you; otherwise do not rewrite, just tag forward.
 
@@ -44,9 +44,14 @@ Not part of the tutorial. Tightens what the MVP already does.
       its link and no hit-path check is needed. Explicit invalidation deferred: only expiry deactivates
       links today. Add `DEL url:<code>` if a manual "deactivate now" path is ever added.
       TTL reason recorded under *Decisions to record*.
-- [ ] **Migrations + codegen as a topic.** goose + sqlc is the least obvious part of this port and the
+- [x] **Migrations + codegen as a topic.** goose + sqlc is the least obvious part of this port and the
       closest analogue to Flyway + JPA auto-DDL.
       Done when: you can explain why `SELECT *` is a liability here, and why the generated struct churns.
+      Result: `GetUrlDataByShortCode` uses explicit columns, so sqlc generates a per-query row type.
+      Changing it rippled through interface, service and test fake: the churn, seen first-hand. Fixed by
+      an own type (`URLMetaData`, plain `time.Time`) mapped in the repository; `generated`, `pgtype` and
+      `pgconn` are now imported only in `respository.go`. `CreateUrlData` still uses `RETURNING *`
+      (contained: the repo maps it).
 - [ ] **Unit tests for the service using a fake store.**
       Done when: every service method has a happy path plus each error path, the collision-retry loop is
       covered (N failures then success, and always-fail → max iterations), and assertions include the
@@ -54,6 +59,8 @@ Not part of the tutorial. Tightens what the MVP already does.
 - [ ] **Error/response contract.** The `ResponsePayload` envelope exists; make it a stated contract.
       Done when: one place decides status ← error mapping, and it is tested at the handler level
       (e.g. alias taken → 409, not found → 404).
+      Progress: repo translates PG `23505` → `ErrDuplicateEntry`; service maps it to `ErrAliasTaken`
+      (alias path) or retries (random path). Handler-level mapping + tests still open.
 - [ ] **Server hardening.** `http.Server` currently has no timeouts and the body is unbounded.
       Done when: `ReadHeaderTimeout`/`ReadTimeout`/`WriteTimeout` are set and the request body is limited.
 - [ ] **Request validation.** Unknown fields, oversized bodies, bad `expireBy` formats.
@@ -140,8 +147,9 @@ Fill this in as you go. It is the highest-value artifact of porting a tutorial i
 - DI / bean wiring →
 - Validation →
 - Transaction management →
-- Migration / schema management →
-- DTO ↔ entity mapping →
+- Migration / schema management → Flyway ≈ goose (versioned SQL, Up/Down). No auto-DDL; schema is hand-written SQL.
+- DTO ↔ entity mapping → sqlc generates structs from SQL (reverse of JPA). Own types + hand-written mapping in
+  the repo stop generated-type churn at that layer. No MapStruct; a few lines per query.
 - Exception → HTTP status (`@ControllerAdvice`) →
 - Bean lifecycle / startup ordering →
 - What I do *not* miss →

@@ -2,8 +2,22 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 )
+
+func statusFor(err error) int {
+	switch {
+	case errors.Is(err, ErrNotFound), errors.Is(err, ErrExpired):
+		return http.StatusNotFound
+	case errors.Is(err, ErrInvalidURL), errors.Is(err, ErrInvalidExpiry), errors.Is(err, ErrInvalidAlias), errors.Is(err, ErrInvalidPayload):
+		return http.StatusBadRequest
+	case errors.Is(err, ErrAliasTaken):
+		return http.StatusConflict
+	default:
+		return http.StatusInternalServerError
+	}
+}
 
 func writeJson[T interface{}](w http.ResponseWriter, status int, data T) error {
 	out, err := json.Marshal(data)
@@ -19,13 +33,17 @@ func writeJson[T interface{}](w http.ResponseWriter, status int, data T) error {
 }
 
 func errorJson(w http.ResponseWriter, errorMsg error, errorStatus ...int) error {
-	status := http.StatusBadRequest
+	status := statusFor(errorMsg)
 	if len(errorStatus) > 0 {
 		status = errorStatus[0]
 	}
+	msg := errorMsg.Error()
+	if status == http.StatusInternalServerError {
+		msg = "Something went wrong"
+	}
 	payload := ResponsePayload{
 		Error:   true,
-		Message: errorMsg.Error(),
+		Message: msg,
 	}
 	return writeJson(w, status, payload)
 }

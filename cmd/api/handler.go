@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -31,22 +30,14 @@ func (h *URLShortnerHandler) handleShortenUrl(w http.ResponseWriter, r *http.Req
 	err := json.NewDecoder(r.Body).Decode(&rqstPayload)
 	if err != nil {
 		h.ErrorLog.Println(err)
-		errorJson(w, errors.New("Payload is not valid format"))
+		errorJson(w, ErrInvalidPayload)
 		return
 	}
 
 	urlData, err := h.Service.shortenService(r.Context(), rqstPayload)
 	if err != nil {
 		h.ErrorLog.Println(err)
-		switch {
-		case errors.Is(err, ErrInvalidURL), errors.Is(err, ErrInvalidExpiry):
-			errorJson(w, err)
-		case errors.Is(err, ErrAliasTaken):
-			errorJson(w, err, http.StatusConflict)
-		default:
-			errorJson(w, errors.New("could not shorten url"), http.StatusInternalServerError)
-		}
-
+		errorJson(w, err)
 		return
 	}
 
@@ -72,14 +63,7 @@ func (h *URLShortnerHandler) handleGetUrl(w http.ResponseWriter, r *http.Request
 	urlValue, err := h.Service.getURlValue(r.Context(), shortCode)
 	if err != nil {
 		h.ErrorLog.Println(err)
-		switch {
-		case errors.Is(err, ErrInvalidAlias):
-			errorJson(w, err, http.StatusBadRequest)
-		case errors.Is(err, ErrExpired), errors.Is(err, ErrNotFound):
-			errorJson(w, err, http.StatusNotFound)
-		default:
-			errorJson(w, errors.New("something went wrong"), http.StatusInternalServerError)
-		}
+		errorJson(w, err)
 		return
 	}
 	clientIP := middleware.GetClientIP(r.Context())
