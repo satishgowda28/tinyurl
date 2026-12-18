@@ -5,33 +5,139 @@ Tag each stage in git (e.g. `v0.1-mvp`, `v0.2-tests`) so `git diff <old-tag> <ne
 
 After each Phase 2 step, ask: *did this make the code easier or harder to change?*
 
+Two rules that make the plan worth anything:
+
+- **Every unchecked item says what "done" means.** A topic without an outcome is a vibe, not a task.
+- **One topic per commit, and the message names the topic.** Tags are only useful if the diff between them is one idea.
+
+## State as of 2026-12-12
+
+Phase 1 is effectively complete, but two Phase 2 topics (rate limiting, click events) landed before
+`v0.1-mvp` was tagged, and there are no tags at all. So those topics cannot be measured — there is no
+pre-topic diff to look at. Close this out before Phase 2:
+
+- [ ] Tag the current HEAD as `v0.1-mvp`, and accept in writing that rate limiting and click events
+      arrived early and are therefore not measurable. Every Phase 2 item below gets a tag and a diff.
+- [ ] Rename/clean history only if the attribution matters to you; otherwise do not rewrite, just tag forward.
+
 ## Phase 1: MVP (follow the tutorial)
 
-- [ ] Config struct loaded from env vars (with defaults)
-- [ ] go-redis client + startup ping (fail fast)
-- [ ] Layers: repository (Redis) → service → handler, wired in `main`
-- [ ] `POST` shorten endpoint: long URL in, short code out
-- [ ] `GET /{code}` redirect endpoint (404 when missing)
-- [ ] Short-code generation (counter + base62 vs hash; handle collisions)
-- [ ] Graceful shutdown (`signal.NotifyContext` + `http.Server.Shutdown`)
-- [ ] Unit tests for the service using a fake store
-- [ ] Tag `v0.1-mvp`
+- [x] Config struct loaded from env vars (with defaults) — `loadConfigs` / `getEnv`
+- [x] go-redis client + startup ping (retry, then fail fast) — deviation from "fail fast" is deliberate:
+      compose startup races make a bare fatal flaky. Record it (see *Decisions to record*).
+- [x] Layers: repository → service → handler, wired in `main` — `container()` in `routes.go`
+- [x] `POST` shorten endpoint: long URL in, short code out
+- [x] `GET /{code}` redirect endpoint (404 when missing)
+- [x] Short-code generation + collision handling — random base62 + DB unique constraint + retry loop
+- [x] Graceful shutdown (`signal.NotifyContext` + `http.Server.Shutdown`)
+- [x] Tag `v0.1-mvp`
+
+## Phase 1.5: Hardening (after the tutorial, before Phase 2)
+
+Not part of the tutorial. Tightens what the MVP already does.
+
+- [ ] **Cache-aside caching policy.** Redis is a read-through cache over PG, not the source of truth.
+      Not covered by the original plan, but it is what the code does.
+      Done when: the read path checks expiry/`is_active` on a cache hit or the key is invalidated on
+      deactivate; a DB hit warms the cache; the 24h TTL cap has a stated reason.
+- [ ] **Migrations + codegen as a topic.** goose + sqlc is the least obvious part of this port and the
+      closest analogue to Flyway + JPA auto-DDL.
+      Done when: you can explain why `SELECT *` is a liability here, and why the generated struct churns.
+- [ ] **Unit tests for the service using a fake store.**
+      Done when: every service method has a happy path plus each error path, the collision-retry loop is
+      covered (N failures then success, and always-fail → max iterations), and assertions include the
+      returned value, not just the error.
+- [ ] **Error/response contract.** The `ResponsePayload` envelope exists; make it a stated contract.
+      Done when: one place decides status ← error mapping, and it is tested at the handler level
+      (e.g. alias taken → 409, not found → 404).
+- [ ] **Server hardening.** `http.Server` currently has no timeouts and the body is unbounded.
+      Done when: `ReadHeaderTimeout`/`ReadTimeout`/`WriteTimeout` are set and the request body is limited.
+- [ ] **Request validation.** Unknown fields, oversized bodies, bad `expireBy` formats.
 
 ## Phase 2: Topics after the MVP (one at a time, in order)
 
-1. [ ] **Tests:** integration tests against real Redis
-2. [ ] **Dockerfile:** multi-stage build, run the app inside Compose
-3. [ ] **Rate limiting:** in-memory first (`x/time/rate`), then Redis-backed; run 2 instances behind nginx to see why shared state matters
-4. [ ] **Caching / analytics:** click counts; 301 vs 302 trade-off; read-heavy vs write-heavy
-5. [ ] **OpenAPI (spec-first):** write the spec, generate with `oapi-codegen`, serve docs (Swagger UI / Redoc); compare with the hand-written HTTP layer
-6. [ ] **Clean Architecture / DDD-lite:** refactor layers; judge honestly whether it helped at this size
-7. [ ] **Sessions + CSRF:** only if browser login is added (`scs` + RedisStore, `SameSite` cookies, `http.CrossOriginProtection`)
+Ordered so that each item has a testable baseline and the cheaper safety nets come first.
+
+1. [ ] **Integration tests against real PG and Redis.** Not Redis alone — the real invariants
+       (`short_code UNIQUE`, the `click_events` FK, the `is_active` update) live in PG.
+       Done when: repo layer is exercised against real stores, via `testcontainers-go` or a compose-backed
+       `//go:build integration` tag.
+
+2. [ ] **Dockerfile:** multi-stage build, run the app inside Compose.
+       Done when: `docker compose up` serves the API with no host-side Go toolchain.
+
+3. [ ] **CI:** GitHub Actions running `go build`, `go vet`, `go test -race`.
+       Done when: a red build on a PR is visible before merge. This is what makes the
+       *easier or harder to change* question answerable over time.
+
+4. [ ] **Observability:** `log/slog` + request IDs.
+       Done when: logs are structured (`slog`), carry a request ID from middleware through the service,
+       and are contextual rather than `log.Printf` strings. Replaces the leftover debug prints.
+       *(Spring analogue: Micrometer/Sleuth.)*
+
+5. [ ] **Rate limiting:** in-memory first, then Redis-backed; two instances behind nginx to see why
+       shared state matters.
+       Note: `go-chi/httprate` was used early, which skipped the DIY lesson. Optionally redo it by hand
+       for the concurrency practice: token bucket vs sliding window, per-key cleanup, unbounded map growth.
+       Done when: you can explain why per-process limits degrade to N× the limit behind a proxy.
+
+6. [ ] **Analytics, two parts.**
+       (a) *Counter design:* `click_events` is an event log, and `urldata.click_count` exists but is never
+       written. Decide: derive counts with `GROUP BY`, or maintain the counter column. Record why.
+       (b) *Async writer:* move the click insert off the redirect path, using a bounded channel, a worker
+       goroutine, `errgroup`, and a drain on shutdown. Highest learning-per-hour item on this list
+       (channels, context cancellation, backpressure).
+
+7. [ ] **301 vs 302 + cache semantics.** You redirect with 302, which is what makes click counting possible.
+       Done when: the trade-off is written down, and cache TTL/invalidation from Phase 1 is revisited
+       in light of it.
+
+8. [ ] **Pool tuning + load test.** `pgxpool` `MaxConns`, why the DSN carries `connect_timeout=5`, and
+       where the first saturation shows up. Pairs with rate limiting.
+
+9. [ ] **Transactions.** No `pgx.Tx` usage anywhere yet, and `@Transactional` has no Go equivalent.
+       Done when: a `Querier`-style interface is satisfied by both the pool and a tx, and a multi-write
+       operation uses it.
+
+10. [ ] **OpenAPI (spec-first):** write the spec, generate with `oapi-codegen`, serve docs
+        (Swagger UI / Redoc); compare with the hand-written HTTP layer.
+
+11. [ ] **Clean Architecture / DDD-lite:** move out of `package main`, fill `internal/`; judge honestly
+        whether it helped at this size.
+        Deliberately after item 10: refactoring has to absorb the generated transport layer too — that is
+        the actual test of whether the architecture earns its cost.
 
 ## Parked (separate projects later)
 
+- Sessions + CSRF: only if browser login is added (`scs` + RedisStore, `SameSite` cookies,
+  `http.CrossOriginProtection`)
 - Multi-module monorepo (`go.work`, `replace`): when building multiple services
 - CQRS: larger projects with distinct read/write models
 - gRPC / Protobuf: service-to-service communication
+
+## Decisions to record (a paragraph each, `DECISIONS.md` or inline here)
+
+- **Short codes:** random base62 + DB unique constraint + retry, rather than counter or hash. Say why, and
+  what you give up (no guaranteed ordering, DB as the arbiter, birthday-bound at large row counts).
+  Note `genBase64Str` is base62 — the name should not lie.
+- **Retry-then-fatal on startup** instead of bare fail-fast.
+- **302, not 301**, and what that means for caching and click accuracy.
+- **24h TTL cap** on cached URLs.
+- **`is_active` + `expires_at`:** two sources of truth for the same fact. Either justify the duplication or
+  collapse it.
+
+## What Spring gave me free, and what Go made me build
+
+Fill this in as you go. It is the highest-value artifact of porting a tutorial instead of reading one.
+
+- DI / bean wiring →
+- Validation →
+- Transaction management →
+- Migration / schema management →
+- DTO ↔ entity mapping →
+- Exception → HTTP status (`@ControllerAdvice`) →
+- Bean lifecycle / startup ordering →
+- What I do *not* miss →
 
 ## References
 
