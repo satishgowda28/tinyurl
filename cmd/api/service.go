@@ -186,7 +186,14 @@ func (sr *URLShortnerService) getURlValue(ctx context.Context, shortCode string)
 		}
 		return "", ErrExpired
 	}
-	/* update redis */
+	err = sr.Repo.setURLOnRedis(ctx, RequestPayload{
+		OrginalURL: urlData.OriginalUrl,
+		Alias:      urlData.ShortCode,
+		ExpireBy:   urlData.ExpiresAt.Time,
+	})
+	if err != nil {
+		sr.ErrorLog.Printf("SERVICE: error while updating redis %v", err)
+	}
 	return urlData.OriginalUrl, nil
 }
 

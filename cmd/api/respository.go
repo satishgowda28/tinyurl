@@ -68,3 +68,7 @@ func (r *URLShortRepository) insertClickEvent(ctx context.Context, eventData Eve
 	}
 	return r.Qr.CreateClickEvent(ctx, payload)
 }
+
+// func (e *URLShortRepository) warmCache(ctx context.Context, str string) error {
+
+// }

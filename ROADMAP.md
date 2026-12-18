@@ -36,10 +36,14 @@ pre-topic diff to look at. Close this out before Phase 2:
 
 Not part of the tutorial. Tightens what the MVP already does.
 
-- [ ] **Cache-aside caching policy.** Redis is a read-through cache over PG, not the source of truth.
+- [x] **Cache-aside caching policy.** Redis is a read-through cache over PG, not the source of truth.
       Not covered by the original plan, but it is what the code does.
       Done when: the read path checks expiry/`is_active` on a cache hit or the key is invalidated on
       deactivate; a DB hit warms the cache; the 24h TTL cap has a stated reason.
+      Result: DB hit warms Redis (`getURlValue`); TTL = min(expiry, 24h), so a cached key never outlives
+      its link and no hit-path check is needed. Explicit invalidation deferred: only expiry deactivates
+      links today. Add `DEL url:<code>` if a manual "deactivate now" path is ever added.
+      TTL reason recorded under *Decisions to record*.
 - [ ] **Migrations + codegen as a topic.** goose + sqlc is the least obvious part of this port and the
       closest analogue to Flyway + JPA auto-DDL.
       Done when: you can explain why `SELECT *` is a liability here, and why the generated struct churns.
@@ -122,7 +126,10 @@ Ordered so that each item has a testable baseline and the cheaper safety nets co
   Note `genBase64Str` is base62 — the name should not lie.
 - **Retry-then-fatal on startup** instead of bare fail-fast.
 - **302, not 301**, and what that means for caching and click accuracy.
-- **24h TTL cap** on cached URLs.
+- **24h TTL cap** on cached URLs. Chosen as a sensible default, not measured. Trade-off: longer TTL =
+  more cache hits but more Redis memory and longer-lived stale entries; shorter = more PG reads.
+  Short links get most clicks soon after creation, so 24h covers the hot window. Revisit with real
+  hit rates during the Phase 2 load test (item 8).
 - **`is_active` + `expires_at`:** two sources of truth for the same fact. Either justify the duplication or
   collapse it.
 
