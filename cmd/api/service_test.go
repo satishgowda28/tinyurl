@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // fakeStore stands in for the real repository. Each field controls what one
@@ -72,7 +71,7 @@ func TestShorten(t *testing.T) {
 		{
 			name:    "alias taken",
 			payload: RequestPayload{OrginalURL: validURL, Alias: "mine"},
-			store:   &fakeStore{insertErr: &pgconn.PgError{Code: "23505"}},
+			store:   &fakeStore{insertErr: ErrDuplicateEntry},
 			wantErr: ErrAliasTaken,
 		},
 		{

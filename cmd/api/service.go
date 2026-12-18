@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type URLShortnerService struct {
@@ -29,17 +28,6 @@ type URLStore interface {
 	insertClickEvent(ctx context.Context, eventData EventData) error
 	setURLOnRedis(ctx context.Context, p RequestPayload) error
 }
-
-var (
-	ErrInvalidURL    = errors.New("provide a valid url")
-	ErrInvalidExpiry = errors.New("expiry must be in the future")
-	ErrAliasTaken    = errors.New("alias already in use")
-
-	ErrInvalidAlias  = errors.New("Invalid Alias")
-	ErrNotFound      = errors.New("ShortCode not found")
-	ErrExpired       = errors.New("ShortCode expired")
-	ErrDuplicateCode = errors.New("Duplicate Entry")
-)
 
 func NewShortnerService(repo URLStore, infoLogger *log.Logger, errLogger *log.Logger) *URLShortnerService {
 	return &URLShortnerService{
@@ -103,8 +91,7 @@ func (sr *URLShortnerService) shortenService(ctx context.Context, payload Reques
 		urlData, err := sr.Repo.insertURlData(ctx, payload)
 
 		if err != nil {
-			var pgErr *pgconn.PgError
-			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			if errors.Is(err, ErrDuplicateEntry) {
 				return URLMetaData{}, ErrAliasTaken
 			} else {
 				return URLMetaData{}, err
@@ -139,8 +126,7 @@ func (sr *URLShortnerService) tryInserting(ctx context.Context, p RequestPayload
 		p.Alias = str
 		urlData, err := sr.Repo.insertURlData(ctx, p)
 		if err != nil {
-			var pgError *pgconn.PgError
-			if errors.As(err, &pgError) && pgError.Code == "23505" {
+			if errors.Is(err, ErrDuplicateEntry) {
 				count++
 			} else {
 				return URLMetaData{}, err
