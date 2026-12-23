@@ -30,7 +30,7 @@ func statusFor(err error) (string, int) {
 	case errors.Is(err, ErrMaxSize):
 		return "Max size payload", http.StatusRequestEntityTooLarge
 	case errors.Is(err, ErrUnknownField):
-		return "Unkown field", http.StatusBadRequest
+		return "Unknown field", http.StatusBadRequest
 	case errors.Is(err, ErrSingleJson):
 		return "Body must contain only a single JSON object", http.StatusBadRequest
 	default:

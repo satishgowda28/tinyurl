@@ -3,36 +3,36 @@ package main
 import "errors"
 
 /*
-┌─────────────────────────┬────────┬──────────────────────┐
-│          Error          │ Status │    Client message    │
-├─────────────────────────┼────────┼──────────────────────┤
-│ *PublicError            │ custom │ its Msg (first)      │
-├─────────────────────────┼────────┼──────────────────────┤
-│ ErrInvalidURL           │ 400    │ Invalid URL          │
-├─────────────────────────┼────────┼──────────────────────┤
-│ ErrUnknownField         │ 400    │ Unkown Field         │
-├─────────────────────────┼────────┼──────────────────────┤
-│ ErrSingleJson.          │ 400    │ Single JSON object required         │
-├─────────────────────────┼────────┼──────────────────────┤
-│ ErrInvalidExpiry        │ 400    │ Invalid Expiry       │
-├─────────────────────────┼────────┼──────────────────────┤
-│ ErrInvalidAlias         │ 400    │ Invalid Alias        │
-├─────────────────────────┼────────┼──────────────────────┤
-│ ErrInvalidPayload       │ 400    │ Invalid Payload      │
-├─────────────────────────┼────────┼──────────────────────┤
-│ ErrMaxSize              │ 413    │ Max size payload     │
-├─────────────────────────┼────────┼──────────────────────┤
-│ ErrAliasTaken           │ 409    │ Alias already in use │
-├─────────────────────────┼────────┼──────────────────────┤
-│ ErrNotFound, ErrExpired │ 404    │ Alias not found      │
-├─────────────────────────┼────────┼──────────────────────┤
-│ else                    │ 500    │ Something went wrong │
-└─────────────────────────┴────────┴──────────────────────┘
+┌─────────────────────────┬────────┬─────────────────────────────────────────────┐
+│          Error          │ Status │                Client message               │
+├─────────────────────────┼────────┼─────────────────────────────────────────────┤
+│ *PublicError            │ custom │ its Msg (checked first)                     │
+├─────────────────────────┼────────┼─────────────────────────────────────────────┤
+│ ErrInvalidPayload       │ 400    │ Invalid Payload                             │
+├─────────────────────────┼────────┼─────────────────────────────────────────────┤
+│ ErrUnknownField         │ 400    │ Unknown field                               │
+├─────────────────────────┼────────┼─────────────────────────────────────────────┤
+│ ErrSingleJson           │ 400    │ Body must contain only a single JSON object │
+├─────────────────────────┼────────┼─────────────────────────────────────────────┤
+│ ErrInvalidURL           │ 400    │ Invalid URL                                 │
+├─────────────────────────┼────────┼─────────────────────────────────────────────┤
+│ ErrInvalidExpiry        │ 400    │ Invalid Expiry                              │
+├─────────────────────────┼────────┼─────────────────────────────────────────────┤
+│ ErrInvalidAlias         │ 400    │ Invalid Alias                               │
+├─────────────────────────┼────────┼─────────────────────────────────────────────┤
+│ ErrNotFound, ErrExpired │ 404    │ Alias not found                             │
+├─────────────────────────┼────────┼─────────────────────────────────────────────┤
+│ ErrAliasTaken           │ 409    │ Alias already in use                        │
+├─────────────────────────┼────────┼─────────────────────────────────────────────┤
+│ ErrMaxSize              │ 413    │ Max size payload                            │
+├─────────────────────────┼────────┼─────────────────────────────────────────────┤
+│ else                    │ 500    │ Something went wrong                        │
+└─────────────────────────┴────────┴─────────────────────────────────────────────┘
 */
 
 var (
 	ErrInvalidPayload = errors.New("Invalid payload")
-	ErrUnknownField   = errors.New("Unkown Field")
+	ErrUnknownField   = errors.New("Unknown field")
 	ErrSingleJson     = errors.New("Single JSON object required")
 	ErrInvalidURL     = errors.New("provide a valid url")
 	ErrInvalidAlias   = errors.New("Invalid Alias")

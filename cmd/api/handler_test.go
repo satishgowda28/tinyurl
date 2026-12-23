@@ -111,7 +111,7 @@ func TestHandleShortenUrl(t *testing.T) {
 			body:      `{"url":"https://example.com","color":"blue"}`,
 			store:     &fakeStore{},
 			wantCode:  http.StatusBadRequest,
-			wantMsg:   "Unkown field",
+			wantMsg:   "Unknown field",
 			wantError: true,
 		},
 		{
