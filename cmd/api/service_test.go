@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"net/http"
 	"testing"
 	"time"
 
@@ -14,10 +15,13 @@ import (
 // fakeStore stands in for the real repository. Each field controls what one
 // method returns, so a test sets only the fields its case needs.
 type fakeStore struct {
-	insertErr     error  // insertURlData
-	insertedAlias string // alias insertURlData received
-	cachedAlias   string // alias setURLOnRedis received
-	cachedCalled  bool   // set when setURLOnRedis runs
+	insertErr       error    // insertURlData: returned on every call, unless insertErrs has an entry
+	insertErrs      []error  // insertURlData: one error per call, in order; once used up, insertErr applies
+	insertCalls     int      // how many times insertURlData ran
+	insertedAlias   string   // alias insertURlData received last
+	insertedAliases []string // every alias insertURlData received, in order
+	cachedAlias     string   // alias setURLOnRedis received
+	cachedCalled    bool     // set when setURLOnRedis runs
 
 	redisVal string // getURLOnRedis
 	redisErr error
@@ -28,9 +32,16 @@ type fakeStore struct {
 }
 
 func (f *fakeStore) insertURlData(ctx context.Context, p RequestPayload) (URLMetaData, error) {
+	f.insertCalls++
 	f.insertedAlias = p.Alias
-	if f.insertErr != nil {
-		return URLMetaData{}, f.insertErr
+	f.insertedAliases = append(f.insertedAliases, p.Alias)
+
+	err := f.insertErr
+	if f.insertCalls <= len(f.insertErrs) {
+		err = f.insertErrs[f.insertCalls-1]
+	}
+	if err != nil {
+		return URLMetaData{}, err
 	}
 	// Like the real repo, return the stored row, including the short code it was saved under.
 	return URLMetaData{ShortCode: p.Alias, OriginalUrl: p.OrginalURL, ExpiresAt: p.ExpireBy}, nil
@@ -149,6 +160,119 @@ func TestShortenCachesUnderShortCode(t *testing.T) {
 			}
 			if tt.wantAlias != "" && store.cachedAlias != tt.wantAlias {
 				t.Errorf("cached alias: got %q, want %q", store.cachedAlias, tt.wantAlias)
+			}
+		})
+	}
+}
+
+// TestShortenRetriesOnCollision covers the random short-code loop in tryInserting:
+// a duplicate code is retried with a fresh one, any other error stops at once,
+// and endless collisions give up after a fixed number of attempts.
+func TestShortenRetriesOnCollision(t *testing.T) {
+	discard := log.New(io.Discard, "", 0)
+	connRefused := errors.New("dial tcp 10.0.0.5:5432: connection refused")
+	payload := ClnPayload{OrginalURL: "https://example.com"} // no alias → random code path
+
+	tests := []struct {
+		name      string
+		store     *fakeStore
+		wantCalls int
+		wantErr   error // nil with wantFail false → success
+		wantFail  bool  // true → some error expected, even if not matchable with errors.Is
+	}{
+		{
+			name:      "first code is free",
+			store:     &fakeStore{},
+			wantCalls: 1,
+		},
+		{
+			name:      "two collisions then success",
+			store:     &fakeStore{insertErrs: []error{ErrDuplicateEntry, ErrDuplicateEntry}},
+			wantCalls: 3,
+		},
+		{
+			name:      "three collisions then success",
+			store:     &fakeStore{insertErrs: []error{ErrDuplicateEntry, ErrDuplicateEntry, ErrDuplicateEntry}},
+			wantCalls: 4,
+		},
+		{
+			name:      "always collides gives up",
+			store:     &fakeStore{insertErr: ErrDuplicateEntry},
+			wantCalls: 4, // MAX_ITR = 3 and the check is count > MAX_ITR, so 4 attempts in total
+			wantFail:  true,
+		},
+		{
+			name:      "other database error is not retried",
+			store:     &fakeStore{insertErrs: []error{connRefused}},
+			wantCalls: 1,
+			wantErr:   connRefused,
+			wantFail:  true,
+		},
+		{
+			name:      "other error after a collision stops the loop",
+			store:     &fakeStore{insertErrs: []error{ErrDuplicateEntry, connRefused}},
+			wantCalls: 2,
+			wantErr:   connRefused,
+			wantFail:  true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := NewShortnerService(tt.store, discard, discard)
+
+			got, err := svc.shortenService(context.Background(), payload)
+
+			if tt.store.insertCalls != tt.wantCalls {
+				t.Errorf("insert calls: got %d, want %d", tt.store.insertCalls, tt.wantCalls)
+			}
+
+			// Every attempt must use a fresh, well-formed code.
+			seen := map[string]bool{}
+			for _, code := range tt.store.insertedAliases {
+				if len(code) != 7 {
+					t.Errorf("short code %q: got length %d, want 7", code, len(code))
+				}
+				if seen[code] {
+					t.Errorf("short code %q was reused across attempts", code)
+				}
+				seen[code] = true
+			}
+
+			if tt.wantFail {
+				if err == nil {
+					t.Fatal("got nil error, want an error")
+				}
+				if tt.wantErr != nil && !errors.Is(err, tt.wantErr) {
+					t.Errorf("err: got %v, want %v", err, tt.wantErr)
+				}
+				if errors.Is(err, ErrAliasTaken) {
+					t.Errorf("random-code failure must not look like a taken alias: %v", err)
+				}
+				if _, status := statusFor(err); status != http.StatusInternalServerError {
+					t.Errorf("status: got %d, want 500 (a server-side failure, not the client's fault)", status)
+				}
+				if got != (URLMetaData{}) {
+					t.Errorf("result on error: got %+v, want zero value", got)
+				}
+				if tt.store.cachedCalled {
+					t.Error("setURLOnRedis ran even though nothing was stored")
+				}
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			last := tt.store.insertedAliases[len(tt.store.insertedAliases)-1]
+			if got.ShortCode != last {
+				t.Errorf("returned short code %q, want the one finally stored %q", got.ShortCode, last)
+			}
+			if got.OriginalUrl != payload.OrginalURL {
+				t.Errorf("returned url %q, want %q", got.OriginalUrl, payload.OrginalURL)
+			}
+			if tt.store.cachedAlias != last {
+				t.Errorf("cached under %q, want %q", tt.store.cachedAlias, last)
 			}
 		})
 	}
