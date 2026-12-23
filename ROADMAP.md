@@ -52,12 +52,20 @@ Not part of the tutorial. Tightens what the MVP already does.
       an own type (`URLMetaData`, plain `time.Time`) mapped in the repository; `generated`, `pgtype` and
       `pgconn` are now imported only in `respository.go`. `CreateUrlData` still uses `RETURNING *`
       (contained: the repo maps it).
-- [ ] **Unit tests for the service using a fake store.**
+- [x] **Unit tests for the service using a fake store.**
       Done when: every service method has a happy path plus each error path, the collision-retry loop is
       covered (N failures then success, and always-fail → max iterations), and assertions include the
       returned value, not just the error.
-      Progress: `fakeStore` records the aliases passed to insert and cache; `TestShortenCachesUnderShortCode`
-      asserts the returned short code and cache key. Collision-retry loop still uncovered.
+      Result: `TestShorten`, `TestGetURL`, `TestShortenCachesUnderShortCode`, `TestShortenRetriesOnCollision`.
+      `fakeStore` takes per-call errors (`insertErrs`) and records calls and aliases. The retry test checks
+      attempt counts, a fresh 7-char code per attempt, no retry on non-duplicate errors, a 500 on give-up,
+      and the returned value + cache key on success. Verified by breaking the loop on purpose (limit
+      `>` → `>=`, retry on any error): both caught.
+      Pinned as-is: `MAX_ITR = 3` gives 4 attempts (`count > MAX_ITR`), and the give-up error is an
+      inline `errors.New("crossed max iteration")`, so tests can only assert "some error". Make it a
+      sentinel if it ever needs matching.
+      Not covered: `handleClickEvent`, a one-line pass-through to the repo; it is exercised for real in
+      the Phase 2 integration tests.
 - [x] **Error/response contract.** The `ResponsePayload` envelope exists; make it a stated contract.
       Done when: one place decides status ← error mapping, and it is tested at the handler level
       (e.g. alias taken → 409, not found → 404).
