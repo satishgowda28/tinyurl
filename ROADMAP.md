@@ -56,6 +56,8 @@ Not part of the tutorial. Tightens what the MVP already does.
       Done when: every service method has a happy path plus each error path, the collision-retry loop is
       covered (N failures then success, and always-fail → max iterations), and assertions include the
       returned value, not just the error.
+      Progress: `fakeStore` records the aliases passed to insert and cache; `TestShortenCachesUnderShortCode`
+      asserts the returned short code and cache key. Collision-retry loop still uncovered.
 - [x] **Error/response contract.** The `ResponsePayload` envelope exists; make it a stated contract.
       Done when: one place decides status ← error mapping, and it is tested at the handler level
       (e.g. alias taken → 409, not found → 404).
@@ -75,9 +77,18 @@ Not part of the tutorial. Tightens what the MVP already does.
       Result: timeouts set in `main.go` (plus `IdleTimeout`); `middleware.RequestSize(1 MB)` on `/api`.
       Note: the middleware only wraps the body; the limit surfaces as `*http.MaxBytesError` when the
       handler reads it.
-- [ ] **Request validation.** Unknown fields, oversized bodies, bad `expireBy` formats.
-      Progress: oversized body → 413 done (via `readJson`). Unknown fields (`DisallowUnknownFields`) and
-      `expireBy` format still open.
+- [x] **Request validation.** Unknown fields, oversized bodies, bad `expireBy` formats.
+      Result: `readJson` stays generic: `DisallowUnknownFields` → `ErrUnknownField`, a second `Decode`
+      after success rejects `{...}{...}` → `ErrSingleJson`, `*http.MaxBytesError` → `ErrMaxSize` (413).
+      Field rules live in the service: the request DTO `ClnPayload` takes `expireBy` as a raw string,
+      the service parses it with `time.Parse(time.RFC3339, ...)` (only when present, else the 30-day
+      default) and maps to the typed `RequestPayload`. A bad format or past date → `ErrInvalidExpiry`.
+      Why a string field: with `time.Time` the decode fails before the service ever runs, so the format
+      check could only live in `readJson`, making it field-aware.
+      Deferred on purpose: a `Validator` interface with `Valid()` + a field-error map in the response.
+      Revisit when a second endpoint or a second tricky field shows up.
+      Bug caught while refactoring: random-code links were cached under an empty Redis key (alias set
+      on the wrong struct). `TestShortenCachesUnderShortCode` now guards it.
 
 ## Phase 2: Topics after the MVP (one at a time, in order)
 
