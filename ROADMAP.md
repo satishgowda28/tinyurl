@@ -56,17 +56,20 @@ Not part of the tutorial. Tightens what the MVP already does.
       Done when: every service method has a happy path plus each error path, the collision-retry loop is
       covered (N failures then success, and always-fail → max iterations), and assertions include the
       returned value, not just the error.
-- [ ] **Error/response contract.** The `ResponsePayload` envelope exists; make it a stated contract.
+- [x] **Error/response contract.** The `ResponsePayload` envelope exists; make it a stated contract.
       Done when: one place decides status ← error mapping, and it is tested at the handler level
       (e.g. alias taken → 409, not found → 404).
-      Progress: repo translates PG `23505` → `ErrDuplicateEntry`; service maps it to `ErrAliasTaken`
-      (alias path) or retries (random path). `statusFor` maps sentinels → status; `readJson` classifies
-      decode errors (`ErrMaxSize` → 413, `ErrInvalidPayload` → 400). Handler-level tests still open.
-      Gap found (2026-12-23): sentinels do two jobs, internal signal *and* public text (`errorJson` sends
-      `err.Error()`). Wrapping with `%w` to keep the cause leaks internals to the client, so `readJson`
-      returns bare sentinels for now and the decode cause is lost from logs.
       Also done when: the public message is chosen separately from `err.Error()`, so errors can be
       wrapped (cause in logs) without changing what the client sees.
+      Gap found (2026-12-23): sentinels did two jobs, internal signal *and* public text (`errorJson`
+      sent `err.Error()`). Wrapping with `%w` to keep the cause leaked internals to the client.
+      Result: the contract table lives in `errors.go`. `statusFor` returns `(message, status)` with its
+      own public strings, so `err.Error()` never reaches the client. The `errorStatus` override is gone
+      (a call-site bypass of the single place). `*PublicError{Status, Msg, Err}` with `Unwrap` is checked
+      first via `errors.As`, so a service can bring a custom message without touching `statusFor`
+      (Open/Closed). `readJson` wraps decode errors with `%w` again: cause in logs, clean text out.
+      `ErrNotFound` and `ErrExpired` share one 404 message on purpose. `handler_test.go` covers every
+      table row via `httptest` (real service over `fakeStore`), including the 500 path not leaking.
 - [x] **Server hardening.** `http.Server` currently has no timeouts and the body is unbounded.
       Done when: `ReadHeaderTimeout`/`ReadTimeout`/`WriteTimeout` are set and the request body is limited.
       Result: timeouts set in `main.go` (plus `IdleTimeout`); `middleware.RequestSize(1 MB)` on `/api`.
