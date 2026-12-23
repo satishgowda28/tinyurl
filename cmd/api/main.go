@@ -68,8 +68,12 @@ func (app *AppConfig) initServer() {
 	defer stop()
 
 	srv := &http.Server{
-		Addr:    fmt.Sprintf(":%s", app.Cfg.PORT),
-		Handler: app.routes(),
+		Addr:              fmt.Sprintf(":%s", app.Cfg.PORT),
+		Handler:           app.routes(),
+		ReadHeaderTimeout: 5 * time.Second,  // Prevents Slowloris attacks
+		ReadTimeout:       10 * time.Second, // Max time to read entire request (headers + body)
+		WriteTimeout:      10 * time.Second, // Max time to write response before timing out
+		IdleTimeout:       120 * time.Second,
 	}
 	go func() {
 		fmt.Println("Server started at port 8080")
