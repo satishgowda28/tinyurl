@@ -14,9 +14,23 @@ func statusFor(err error) int {
 		return http.StatusBadRequest
 	case errors.Is(err, ErrAliasTaken):
 		return http.StatusConflict
+	case errors.Is(err, ErrMaxSize):
+		return http.StatusRequestEntityTooLarge
 	default:
 		return http.StatusInternalServerError
 	}
+}
+
+func readJson[T interface{}](r *http.Request, payload T) error {
+	err := json.NewDecoder(r.Body).Decode(payload)
+	if err != nil {
+		var mxSize *http.MaxBytesError
+		if errors.As(err, &mxSize) {
+			return ErrMaxSize
+		}
+		return ErrInvalidPayload
+	}
+	return nil
 }
 
 func writeJson[T interface{}](w http.ResponseWriter, status int, data T) error {

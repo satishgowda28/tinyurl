@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -27,10 +26,10 @@ func NewShortnerHandler(service *URLShortnerService, infoLog, errLog *log.Logger
 
 func (h *URLShortnerHandler) handleShortenUrl(w http.ResponseWriter, r *http.Request) {
 	var rqstPayload RequestPayload
-	err := json.NewDecoder(r.Body).Decode(&rqstPayload)
+	err := readJson(r, &rqstPayload)
 	if err != nil {
 		h.ErrorLog.Println(err)
-		errorJson(w, ErrInvalidPayload)
+		errorJson(w, err)
 		return
 	}
 

@@ -12,4 +12,6 @@ var (
 	ErrNotFound       = errors.New("ShortCode not found")
 	ErrExpired        = errors.New("ShortCode expired")
 	ErrDuplicateEntry = errors.New("Duplicate Entry")
+
+	ErrMaxSize = errors.New("Max Size Payload")
 )

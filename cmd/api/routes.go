@@ -31,6 +31,7 @@ func (app *AppConfig) apiRoutes(handlers *URLShortnerHandler) http.Handler {
 	mux.Use(httprate.LimitBy(10, time.Hour, func(r *http.Request) (string, error) {
 		return httprate.CanonicalizeIP(middleware.GetClientIP(r.Context())), nil
 	}))
+	mux.Use(middleware.RequestSize(1024 * 1024))
 
 	mux.Post("/shorten", handlers.handleShortenUrl)
 	/* show the analytics */
