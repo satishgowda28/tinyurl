@@ -3,21 +3,32 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 )
 
-func statusFor(err error) int {
+func statusFor(err error) (string, int) {
+	var pe *PublicError
+	if errors.As(err, &pe) {
+		return pe.Msg, pe.Status
+	}
 	switch {
 	case errors.Is(err, ErrNotFound), errors.Is(err, ErrExpired):
-		return http.StatusNotFound
-	case errors.Is(err, ErrInvalidURL), errors.Is(err, ErrInvalidExpiry), errors.Is(err, ErrInvalidAlias), errors.Is(err, ErrInvalidPayload):
-		return http.StatusBadRequest
+		return "Alias not found", http.StatusNotFound
+	case errors.Is(err, ErrInvalidURL):
+		return "Invalid URL", http.StatusBadRequest
+	case errors.Is(err, ErrInvalidExpiry):
+		return "Invalid Expiry", http.StatusBadRequest
+	case errors.Is(err, ErrInvalidAlias):
+		return "Invalid Alias", http.StatusBadRequest
+	case errors.Is(err, ErrInvalidPayload):
+		return "Invalid Payload", http.StatusBadRequest
 	case errors.Is(err, ErrAliasTaken):
-		return http.StatusConflict
+		return "Alias already in use", http.StatusConflict
 	case errors.Is(err, ErrMaxSize):
-		return http.StatusRequestEntityTooLarge
+		return "Max size payload", http.StatusRequestEntityTooLarge
 	default:
-		return http.StatusInternalServerError
+		return "Something went wrong", http.StatusInternalServerError
 	}
 }
 
@@ -28,7 +39,7 @@ func readJson[T interface{}](r *http.Request, payload T) error {
 		if errors.As(err, &mxSize) {
 			return ErrMaxSize
 		}
-		return ErrInvalidPayload
+		return fmt.Errorf("%w: %v", ErrInvalidPayload, err)
 	}
 	return nil
 }
@@ -46,15 +57,9 @@ func writeJson[T interface{}](w http.ResponseWriter, status int, data T) error {
 	return nil
 }
 
-func errorJson(w http.ResponseWriter, errorMsg error, errorStatus ...int) error {
-	status := statusFor(errorMsg)
-	if len(errorStatus) > 0 {
-		status = errorStatus[0]
-	}
-	msg := errorMsg.Error()
-	if status == http.StatusInternalServerError {
-		msg = "Something went wrong"
-	}
+func errorJson(w http.ResponseWriter, errorMsg error) error {
+	msg, status := statusFor(errorMsg)
+
 	payload := ResponsePayload{
 		Error:   true,
 		Message: msg,

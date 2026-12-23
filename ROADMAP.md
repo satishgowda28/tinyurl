@@ -60,10 +60,21 @@ Not part of the tutorial. Tightens what the MVP already does.
       Done when: one place decides status ← error mapping, and it is tested at the handler level
       (e.g. alias taken → 409, not found → 404).
       Progress: repo translates PG `23505` → `ErrDuplicateEntry`; service maps it to `ErrAliasTaken`
-      (alias path) or retries (random path). Handler-level mapping + tests still open.
-- [ ] **Server hardening.** `http.Server` currently has no timeouts and the body is unbounded.
+      (alias path) or retries (random path). `statusFor` maps sentinels → status; `readJson` classifies
+      decode errors (`ErrMaxSize` → 413, `ErrInvalidPayload` → 400). Handler-level tests still open.
+      Gap found (2026-12-23): sentinels do two jobs, internal signal *and* public text (`errorJson` sends
+      `err.Error()`). Wrapping with `%w` to keep the cause leaks internals to the client, so `readJson`
+      returns bare sentinels for now and the decode cause is lost from logs.
+      Also done when: the public message is chosen separately from `err.Error()`, so errors can be
+      wrapped (cause in logs) without changing what the client sees.
+- [x] **Server hardening.** `http.Server` currently has no timeouts and the body is unbounded.
       Done when: `ReadHeaderTimeout`/`ReadTimeout`/`WriteTimeout` are set and the request body is limited.
+      Result: timeouts set in `main.go` (plus `IdleTimeout`); `middleware.RequestSize(1 MB)` on `/api`.
+      Note: the middleware only wraps the body; the limit surfaces as `*http.MaxBytesError` when the
+      handler reads it.
 - [ ] **Request validation.** Unknown fields, oversized bodies, bad `expireBy` formats.
+      Progress: oversized body → 413 done (via `readJson`). Unknown fields (`DisallowUnknownFields`) and
+      `expireBy` format still open.
 
 ## Phase 2: Topics after the MVP (one at a time, in order)
 
