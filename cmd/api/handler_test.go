@@ -38,6 +38,7 @@ func decodeBody(t *testing.T, rec *httptest.ResponseRecorder) ResponsePayload {
 // Each case is one row of the error/response contract table in errors.go.
 func TestHandleShortenUrl(t *testing.T) {
 	past := time.Now().Add(-time.Hour).Format(time.RFC3339)
+	future := time.Now().Add(time.Hour).Format(time.RFC3339)
 
 	tests := []struct {
 		name      string
@@ -104,6 +105,38 @@ func TestHandleShortenUrl(t *testing.T) {
 			wantCode:  http.StatusInternalServerError,
 			wantMsg:   "Something went wrong",
 			wantError: true,
+		},
+		{
+			name:      "unknown field",
+			body:      `{"url":"https://example.com","color":"blue"}`,
+			store:     &fakeStore{},
+			wantCode:  http.StatusBadRequest,
+			wantMsg:   "Unkown field",
+			wantError: true,
+		},
+		{
+			name:      "two json objects in one body",
+			body:      `{"url":"https://example.com"}{"url":"https://evil.com"}`,
+			store:     &fakeStore{},
+			wantCode:  http.StatusBadRequest,
+			wantMsg:   "Body must contain only a single JSON object",
+			wantError: true,
+		},
+		{
+			name:      "expiry not RFC 3339",
+			body:      `{"url":"https://example.com","expireBy":"2026-12-31"}`,
+			store:     &fakeStore{},
+			wantCode:  http.StatusBadRequest,
+			wantMsg:   "Invalid Expiry",
+			wantError: true,
+		},
+		{
+			name:      "valid request with expiry",
+			body:      `{"url":"https://example.com","alias":"mine","expireBy":"` + future + `"}`,
+			store:     &fakeStore{},
+			wantCode:  http.StatusCreated,
+			wantMsg:   "",
+			wantError: false,
 		},
 		{
 			name:      "valid request",

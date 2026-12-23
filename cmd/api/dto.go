@@ -2,6 +2,11 @@ package main
 
 import "time"
 
+type ClnPayload struct {
+	OrginalURL string `json:"url"`
+	Alias      string `json:"alias"`
+	ExpireBy   string `json:"expireBy"`
+}
 type RequestPayload struct {
 	OrginalURL string    `json:"url"`
 	Alias      string    `json:"alias"`

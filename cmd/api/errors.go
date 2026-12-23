@@ -10,6 +10,10 @@ import "errors"
 ├─────────────────────────┼────────┼──────────────────────┤
 │ ErrInvalidURL           │ 400    │ Invalid URL          │
 ├─────────────────────────┼────────┼──────────────────────┤
+│ ErrUnknownField         │ 400    │ Unkown Field         │
+├─────────────────────────┼────────┼──────────────────────┤
+│ ErrSingleJson.          │ 400    │ Single JSON object required         │
+├─────────────────────────┼────────┼──────────────────────┤
 │ ErrInvalidExpiry        │ 400    │ Invalid Expiry       │
 ├─────────────────────────┼────────┼──────────────────────┤
 │ ErrInvalidAlias         │ 400    │ Invalid Alias        │
@@ -28,6 +32,8 @@ import "errors"
 
 var (
 	ErrInvalidPayload = errors.New("Invalid payload")
+	ErrUnknownField   = errors.New("Unkown Field")
+	ErrSingleJson     = errors.New("Single JSON object required")
 	ErrInvalidURL     = errors.New("provide a valid url")
 	ErrInvalidAlias   = errors.New("Invalid Alias")
 	ErrInvalidExpiry  = errors.New("expiry must be in the future")

@@ -25,7 +25,7 @@ func NewShortnerHandler(service *URLShortnerService, infoLog, errLog *log.Logger
 }
 
 func (h *URLShortnerHandler) handleShortenUrl(w http.ResponseWriter, r *http.Request) {
-	var rqstPayload RequestPayload
+	var rqstPayload ClnPayload
 	err := readJson(r, &rqstPayload)
 	if err != nil {
 		h.ErrorLog.Println(err)

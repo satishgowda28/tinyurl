@@ -71,24 +71,37 @@ func genBase64Str() string {
 	return str
 }
 
-func (sr *URLShortnerService) shortenService(ctx context.Context, payload RequestPayload) (URLMetaData, error) {
+func (sr *URLShortnerService) shortenService(ctx context.Context, payload ClnPayload) (URLMetaData, error) {
 
 	log.Println("Service entered")
 	// check original url
 	if !isValidURL(payload.OrginalURL) {
 		return URLMetaData{}, ErrInvalidURL
 	}
+	var expireBy time.Time
+	if payload.ExpireBy != "" {
+		expiry, err := time.Parse(time.RFC3339, payload.ExpireBy)
+		expireBy = expiry
+		if err != nil {
+			return URLMetaData{}, ErrInvalidExpiry
+		}
+	}
 
-	if !payload.ExpireBy.IsZero() && !isValidTime(payload.ExpireBy) {
+	if !expireBy.IsZero() && !isValidTime(expireBy) {
 		return URLMetaData{}, ErrInvalidExpiry
 	}
 
-	if payload.ExpireBy.IsZero() {
-		payload.ExpireBy = time.Now().Add(30 * 24 * time.Hour)
+	if expireBy.IsZero() {
+		expireBy = time.Now().Add(30 * 24 * time.Hour)
+	}
+	actPayload := RequestPayload{
+		OrginalURL: payload.OrginalURL,
+		Alias:      payload.Alias,
+		ExpireBy:   expireBy,
 	}
 
 	if payload.Alias != "" {
-		urlData, err := sr.Repo.insertURlData(ctx, payload)
+		urlData, err := sr.Repo.insertURlData(ctx, actPayload)
 
 		if err != nil {
 			if errors.Is(err, ErrDuplicateEntry) {
@@ -97,19 +110,19 @@ func (sr *URLShortnerService) shortenService(ctx context.Context, payload Reques
 				return URLMetaData{}, err
 			}
 		}
-		err = sr.Repo.setURLOnRedis(ctx, payload)
+		err = sr.Repo.setURLOnRedis(ctx, actPayload)
 		if err != nil {
 			sr.ErrorLog.Printf("\nError in saving url to Redies: %v\n", err)
 		}
 		return urlData, nil
 	}
 
-	urldData, err := sr.tryInserting(ctx, payload)
+	urldData, err := sr.tryInserting(ctx, actPayload)
 	if err != nil {
 		return URLMetaData{}, err
 	}
-	payload.Alias = urldData.ShortCode
-	err = sr.Repo.setURLOnRedis(ctx, payload)
+	actPayload.Alias = urldData.ShortCode
+	err = sr.Repo.setURLOnRedis(ctx, actPayload)
 	if err != nil {
 		sr.ErrorLog.Printf("\nError in saving url to Redies: %v\n", err)
 	}

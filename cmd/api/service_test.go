@@ -14,7 +14,10 @@ import (
 // fakeStore stands in for the real repository. Each field controls what one
 // method returns, so a test sets only the fields its case needs.
 type fakeStore struct {
-	insertErr error // insertURlData
+	insertErr     error  // insertURlData
+	insertedAlias string // alias insertURlData received
+	cachedAlias   string // alias setURLOnRedis received
+	cachedCalled  bool   // set when setURLOnRedis runs
 
 	redisVal string // getURLOnRedis
 	redisErr error
@@ -25,7 +28,12 @@ type fakeStore struct {
 }
 
 func (f *fakeStore) insertURlData(ctx context.Context, p RequestPayload) (URLMetaData, error) {
-	return URLMetaData{}, f.insertErr
+	f.insertedAlias = p.Alias
+	if f.insertErr != nil {
+		return URLMetaData{}, f.insertErr
+	}
+	// Like the real repo, return the stored row, including the short code it was saved under.
+	return URLMetaData{ShortCode: p.Alias, OriginalUrl: p.OrginalURL, ExpiresAt: p.ExpireBy}, nil
 }
 func (f *fakeStore) getURLDatabyShortCode(ctx context.Context, shortCode string) (URLMetaData, error) {
 	f.dbCalled = true
@@ -41,6 +49,8 @@ func (f *fakeStore) insertClickEvent(ctx context.Context, eventData EventData) e
 	return nil
 }
 func (f *fakeStore) setURLOnRedis(ctx context.Context, p RequestPayload) error {
+	f.cachedCalled = true
+	f.cachedAlias = p.Alias
 	return nil
 }
 
@@ -52,31 +62,31 @@ func TestShorten(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		payload RequestPayload
+		payload ClnPayload
 		store   *fakeStore
 		wantErr error
 	}{
 		{
 			name:    "invalid url",
-			payload: RequestPayload{OrginalURL: "abc"},
+			payload: ClnPayload{OrginalURL: "abc"},
 			store:   &fakeStore{},
 			wantErr: ErrInvalidURL,
 		},
 		{
 			name:    "expiry in the past",
-			payload: RequestPayload{OrginalURL: validURL, ExpireBy: time.Now().Add(-time.Hour)},
+			payload: ClnPayload{OrginalURL: validURL, ExpireBy: time.Now().Add(-time.Hour).Format(time.RFC3339)},
 			store:   &fakeStore{},
 			wantErr: ErrInvalidExpiry,
 		},
 		{
 			name:    "alias taken",
-			payload: RequestPayload{OrginalURL: validURL, Alias: "mine"},
+			payload: ClnPayload{OrginalURL: validURL, Alias: "mine"},
 			store:   &fakeStore{insertErr: ErrDuplicateEntry},
 			wantErr: ErrAliasTaken,
 		},
 		{
 			name:    "valid alias succeeds",
-			payload: RequestPayload{OrginalURL: validURL, Alias: "mine"},
+			payload: ClnPayload{OrginalURL: validURL, Alias: "mine"},
 			store:   &fakeStore{},
 			wantErr: nil,
 		},
@@ -90,6 +100,55 @@ func TestShorten(t *testing.T) {
 
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("got %v, want %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+// TestShortenCachesUnderShortCode checks that the link is cached in Redis under
+// the same short code it was stored with in the database, on both paths.
+func TestShortenCachesUnderShortCode(t *testing.T) {
+	discard := log.New(io.Discard, "", 0)
+
+	tests := []struct {
+		name      string
+		payload   ClnPayload
+		wantAlias string // "" means: any non-empty generated code
+	}{
+		{
+			name:      "custom alias",
+			payload:   ClnPayload{OrginalURL: "https://example.com", Alias: "mine"},
+			wantAlias: "mine",
+		},
+		{
+			name:    "random short code",
+			payload: ClnPayload{OrginalURL: "https://example.com"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &fakeStore{}
+			svc := NewShortnerService(store, discard, discard)
+
+			got, err := svc.shortenService(context.Background(), tt.payload)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !store.cachedCalled {
+				t.Fatal("setURLOnRedis was not called")
+			}
+			if store.cachedAlias == "" {
+				t.Fatal("cached under an empty short code")
+			}
+			if store.cachedAlias != store.insertedAlias {
+				t.Errorf("cache key %q differs from stored short code %q", store.cachedAlias, store.insertedAlias)
+			}
+			if got.ShortCode != store.cachedAlias {
+				t.Errorf("returned short code %q, cached under %q", got.ShortCode, store.cachedAlias)
+			}
+			if tt.wantAlias != "" && store.cachedAlias != tt.wantAlias {
+				t.Errorf("cached alias: got %q, want %q", store.cachedAlias, tt.wantAlias)
 			}
 		})
 	}
