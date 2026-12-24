@@ -34,3 +34,42 @@ services:
       start_period: 10s
     volumes:
       - ./db-data/postgres/:/var/lib/postgresql/data/
+
+  migrate:
+    image: ghcr.io/pressly/goose:latest
+    command: ["postgres", "host=postgres port=5432 user=postgres password=password dbname=tinyurl sslmode=disable timezone=UTC connect_timeout=5", "up"]
+    volumes:
+      - "./db/migration:/migrations"
+    depends_on:
+      postgres:
+        condition: service_healthy
+  # migrate:
+  #   build:
+  #     context: .
+  #     dockerfile: tinyurl_migrate.dockerfile
+  #   command: ["goose", "-dir", "./db/migration", "postgres", "host=postgres port=5432 user=postgres password=password dbname=tinyurl sslmode=disable timezone=UTC connect_timeout=5", "up"]
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+
+  tinyurl:
+    build:
+      context: .
+      dockerfile: tinyUrl.dockerfile
+    ports:
+      - 8080:8080
+    environment:
+      DSN: "host=postgres port=5432 user=postgres password=password dbname=tinyurl sslmode=disable timezone=UTC connect_timeout=5"
+      PORT: "8080"
+      REDIS: "redis:6379"
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  
+    
+      
