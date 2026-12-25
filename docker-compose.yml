@@ -52,7 +52,7 @@ services:
   #     postgres:
   #       condition: service_healthy
 
-  tinyurl:
+  api:
     build:
       context: .
       dockerfile: tinyUrl.dockerfile

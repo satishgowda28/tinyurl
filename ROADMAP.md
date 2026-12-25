@@ -107,8 +107,14 @@ Ordered so that each item has a testable baseline and the cheaper safety nets co
        Done when: repo layer is exercised against real stores, via `testcontainers-go` or a compose-backed
        `//go:build integration` tag.
 
-2. [ ] **Dockerfile:** multi-stage build, run the app inside Compose.
+2. [x] **Dockerfile:** multi-stage build, run the app inside Compose.
        Done when: `docker compose up` serves the API with no host-side Go toolchain.
+       Result: `tinyUrl.dockerfile` builds a static binary in a Go image and ships it on Alpine (~41 MB).
+       Compose order: `postgres` healthy → one-shot `migrate` (official goose image, `db/migration` mounted)
+       → `api`, gated by `service_completed_successfully`, so a failed migration blocks the app.
+       Verified from an empty database, plus shorten → 201 and redirect → 302.
+       `go.mod`/`go.sum` are copied before the code so dependency downloads stay cached, and
+       `.dockerignore` keeps `db-data` out of the build context.
 
 3. [ ] **CI:** GitHub Actions running `go build`, `go vet`, `go test -race`.
        Done when: a red build on a PR is visible before merge. This is what makes the
