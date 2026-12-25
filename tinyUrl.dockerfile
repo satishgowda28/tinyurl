@@ -4,7 +4,7 @@ WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -o tinyUrl ./cmd/api
+RUN --mount=type=cache,target=/root/.cache/go-build GOOS=linux CGO_ENABLED=0 go build -o tinyUrl ./cmd/api
 RUN chmod +x /app/tinyUrl
 
 FROM alpine:latest
